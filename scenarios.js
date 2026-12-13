@@ -2,7 +2,7 @@
 // Each step is what the "customer" types. `share` attaches one of the shop's posts.
 // Written the way people actually DM: lowercase, short, a bit messy.
 
-globalThis.AW33_SCENARIOS = [
+globalThis.SK_SCENARIOS = [
   {
     id: "f1",
     label: "F1 jersey → order booked",
@@ -87,4 +87,4 @@ globalThis.AW33_SCENARIOS = [
 ];
 
 // The full sequence for the video.
-globalThis.AW33_FULL_DEMO = ["reel", "f1", "team", "complaint"];
+globalThis.SK_FULL_DEMO = ["reel", "f1", "team", "complaint"];

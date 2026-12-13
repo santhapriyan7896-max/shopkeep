@@ -5,8 +5,8 @@ node_modules
 .github
 video/.build
 video/raw-recording.*
-video/activewear33-pitch-silent.mp4
-video/activewear33-pitch-music-only.mp4
+video/shopkeep-pitch-silent.mp4
+video/shopkeep-pitch-music-only.mp4
 tests
 record-video.mjs
 make-audio.mjs

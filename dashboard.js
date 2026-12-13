@@ -1,8 +1,8 @@
 // Owner dashboard: orders, team enquiries, messages. Reads/writes the shared store,
 // so it updates live while the Instagram demo runs in another tab.
 (function () {
-  const Store = globalThis.AW33Store;
-  const V = globalThis.AW33Validate;
+  const Store = globalThis.SKStore;
+  const V = globalThis.SKValidate;
   const $ = (id) => document.getElementById(id);
   const rupee = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

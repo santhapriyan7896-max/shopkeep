@@ -2,7 +2,7 @@
 
 > The owner app now does most of this for real. For the step-by-step go-live guide (Supabase, Meta app, Razorpay, App Review) see **SETUP-INSTAGRAM.md**.
 
-The demo already has the full flow. This page covers what to connect when Activewear33 signs up.
+The demo already has the full flow. This page covers what to connect when a shop signs up.
 
 ## 1. UPI payments that confirm the order by themselves
 
@@ -10,7 +10,7 @@ The demo already has the full flow. This page covers what to connect when Active
 
 **For real, use a payment gateway's Payment Links API** (Razorpay, Cashfree or PhonePe PG all offer one):
 
-1. Customer chooses UPI → your server creates a payment link with the amount, `reference_id` = the order number (e.g. `AW33-1042`), and a 30–60 min expiry.
+1. Customer chooses UPI → your server creates a payment link with the amount, `reference_id` = the order number (e.g. `PS-1042`), and a 30–60 min expiry.
 2. Send the link in the Instagram DM (as a button or a plain link).
 3. The gateway calls your server's **webhook** when the payment succeeds (for Razorpay it's the `payment_link.paid` event).
 4. Your server **checks the webhook signature**, marks the order `confirmed`, DMs the customer "Payment received ✅", and sends the owner a WhatsApp alert.
@@ -26,7 +26,7 @@ Rules:
 **What the demo does:** COD orders go to **Needs review** on the dashboard, and the owner gets a WhatsApp alert with a link. When the owner taps **Confirm**, the customer is DM'd automatically.
 
 **Recommended for real:**
-- Send an automatic WhatsApp message: *"Reply YES to confirm your COD order AW33-1042 (₹719)"*. This needs a WhatsApp Business **utility template** (approved by Meta). A YES reply proves the number is real and the order is genuine. This is the biggest cut to fake orders and RTO (returned parcels).
+- Send an automatic WhatsApp message: *"Reply YES to confirm your COD order PS-1042 (₹719)"*. This needs a WhatsApp Business **utility template** (approved by Meta). A YES reply proves the number is real and the order is genuine. This is the biggest cut to fake orders and RTO (returned parcels).
 - Auto-flag for a closer look: address warnings, first-time customer with a high amount, or a pincode where the courier doesn't allow COD.
 
 ## 3. Address verification: four layers

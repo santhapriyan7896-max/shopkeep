@@ -4,7 +4,7 @@
 // In the real build this is a database on the server.
 
 (function () {
-  const KEY = "aw33_demo_store_v1";
+  const KEY = "sk_demo_store_v1";
   const empty = () => ({ orders: [], leads: [], messages: [] });
 
   function load() {
@@ -25,7 +25,7 @@
 
   const nowIso = () => new Date().toISOString();
 
-  globalThis.AW33Store = {
+  globalThis.SKStore = {
     load,
     subscribe(fn) {
       listeners.add(fn);

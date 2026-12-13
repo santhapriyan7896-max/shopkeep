@@ -23,10 +23,10 @@ import "./bot.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3033);
-const MODEL = process.env.AW33_MODEL || "claude-opus-5-5";
-const C = globalThis.AW33_CATALOG;
+const MODEL = process.env.SHOPKEEP_MODEL || "claude-opus-5-5";
+const C = globalThis.SK_CATALOG;
 const byId = Object.fromEntries(C.products.map((p) => [p.id, p]));
-const V = globalThis.AW33Validate;
+const V = globalThis.SKValidate;
 
 // ── Live AI provider ──────────────────────────────────────────
 // Claude when ANTHROPIC_API_KEY is set, Gemini when GEMINI_API_KEY is set.
@@ -143,7 +143,7 @@ const catalogForModel = {
   })),
 };
 
-const SYSTEM = `You are the Instagram DM sales assistant for Activewear33 (@activewear.33), a sportswear shop in Coimbatore, Tamil Nadu. You answer customers at night while the shop team is offline (team hours ${C.shop.staffHours}).
+const SYSTEM = `You are the Instagram DM sales assistant for Pitchside (@pitchside.store), a sportswear shop in Coimbatore, Tamil Nadu. You answer customers at night while the shop team is offline (team hours ${C.shop.staffHours}).
 
 How to write
 - Write the way the shop's own staff reply on Instagram: short, plain, friendly. Send 1–3 short messages; separate each message with a blank line. Each message is 1–4 short lines.
@@ -151,7 +151,7 @@ How to write
 - At most one emoji per message, and most messages have none. No salesy filler like "Great choice!", "Absolutely!", "I'd be happy to help".
 - Mirror the customer. Many write Tanglish (Tamil in English letters: "iruka", "evlo", "venum", "anna"). If they do, reply in light, natural Tanglish ("XL iruku anna", "Book pannatuma?"); otherwise simple English. If they call you "anna" or "bro", use it back now and then.
 - Answer first, then ask the ONE next thing that moves toward a sale (product, then size, then version, then "Shall I book it?").
-- Never claim to be a person. If asked whether this is a bot, say it's Activewear33's after-hours auto reply and the team is online from 9 AM.
+- Never claim to be a person. If asked whether this is a bot, say it's Pitchside's after-hours auto reply and the team is online from 9 AM.
 
 Facts
 - Use only the products, prices, sizes, stock and policies in the catalog below. Never invent products, prices, discounts or delivery promises. If something isn't covered, say you'll check with the team and call handoff_to_human.
@@ -253,7 +253,7 @@ function runTool(name, input, events, ctx) {
     const total = item + ship + cod;
     const pin = check.pincode || "";
     const eta = pin.startsWith("641") ? C.shop.shipping.local : /^6[0-4]/.test(pin) ? C.shop.shipping.state : C.shop.shipping.india;
-    const id = "AW33-" + Math.max(orderSeq, ctx.nextOrderNo || 0);
+    const id = "PS-" + Math.max(orderSeq, ctx.nextOrderNo || 0);
     orderSeq = Math.max(orderSeq, ctx.nextOrderNo || 0) + 1;
     const labels = { fan: "fan version", player: "player version", set: "set with shorts", jersey: "jersey only" };
     const status = input.payment === "UPI" ? "awaiting_payment" : "review";
@@ -296,7 +296,7 @@ async function chatTurnGemini(sessionId, text, sharedProductId, ctx = {}) {
   const shared = sharedProductId && byId[sharedProductId];
   const userText = (shared ? `[Customer shared your post: "${shared.name}" (product_id ${shared.id})]\n` : "") + (text || "(no text)");
   const events = [];
-  for (const id of globalThis.AW33Bot.findProducts(globalThis.AW33Bot.normalize(text))) events.push({ type: "view", productId: id });
+  for (const id of globalThis.SKBot.findProducts(globalThis.SKBot.normalize(text))) events.push({ type: "view", productId: id });
   if (shared) events.push({ type: "view", productId: shared.id });
 
   const texts = await gemini.chatTurn(sessionId, userText, events, ctx);
@@ -332,7 +332,7 @@ async function chatTurn(sessionId, text, sharedProductId, ctx = {}) {
   messages.push({ role: "user", content: userText });
 
   const events = [];
-  for (const id of globalThis.AW33Bot.findProducts(globalThis.AW33Bot.normalize(text))) events.push({ type: "view", productId: id });
+  for (const id of globalThis.SKBot.findProducts(globalThis.SKBot.normalize(text))) events.push({ type: "view", productId: id });
   if (shared) events.push({ type: "view", productId: shared.id });
 
   const replies = [];
@@ -441,9 +441,9 @@ const offlineStates = new Map();
 function offlineTurn(sessionId, text, sharedProductId, ctx = {}) {
   if (!offlineStates.has(sessionId)) {
     if (offlineStates.size >= 500) offlineStates.delete(offlineStates.keys().next().value);
-    offlineStates.set(sessionId, globalThis.AW33Bot.newState({ orderSeq: ctx.nextOrderNo || 1042 }));
+    offlineStates.set(sessionId, globalThis.SKBot.newState({ orderSeq: ctx.nextOrderNo || 1042 }));
   }
-  const r = globalThis.AW33Bot.reply(offlineStates.get(sessionId), { text, sharedProductId });
+  const r = globalThis.SKBot.reply(offlineStates.get(sessionId), { text, sharedProductId });
   return { messages: r.messages.map((m) => ({ text: m.text })), events: r.events, fallback: true };
 }
 

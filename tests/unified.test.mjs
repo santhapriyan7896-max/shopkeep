@@ -25,11 +25,11 @@ async function fakeFetch(url, opts = {}) {
   if (u.host !== "graph.facebook.com") return json({ error: { message: "wrong host " + u.host } }, 400);
   if (u.pathname === "/v27.0/oauth/access_token") return json({ access_token: "suat-token", token_type: "bearer" });
   if (u.pathname === "/v27.0/me/assigned_instagram_accounts")
-    return json({ data: assignedEmpty ? [] : [{ id: IG_ID, username: "activewear.33" }, { id: "999", username: "other.shop" }] });
+    return json({ data: assignedEmpty ? [] : [{ id: IG_ID, username: "pitchside.store" }, { id: "999", username: "other.shop" }] });
   if (u.pathname === "/v27.0/debug_token")
     return json({ data: { is_valid: true, type: "SYSTEM_USER", granular_scopes: grantsEmpty ? [{ scope: "instagram_basic" }, { scope: "instagram_manage_messages" }] : [{ scope: "instagram_manage_messages", target_ids: [IG_ID] }, { scope: "instagram_basic", target_ids: [IG_ID] }, { scope: "ads_read", target_ids: ["act_1"] }] } });
   if (u.pathname === "/v27.0/12345") return json({ error: { message: "Unsupported get request. Object with ID '12345' does not exist" } }, 400);
-  if (u.pathname === `/v27.0/${IG_ID}`) return json({ id: IG_ID, username: "activewear.33" });
+  if (u.pathname === `/v27.0/${IG_ID}`) return json({ id: IG_ID, username: "pitchside.store" });
   if (u.pathname === `/v27.0/${IG_ID}/subscribed_apps`) return json({ success: true });
   if (u.pathname === `/v27.0/${IG_ID}/messages`) {
     if (rejectButtons && body.message.attachment) return json({ error: { message: "Unsupported template" } }, 400);
@@ -101,7 +101,7 @@ before(async () => {
   });
   await new Promise((r) => server.listen(0, r));
   base = `http://127.0.0.1:${server.address().port}`;
-  await api("POST", "/api/v1/auth/signup", { email: "u@shop.test", password: "unified pass", shop_name: "Activewear33" });
+  await api("POST", "/api/v1/auth/signup", { email: "u@shop.test", password: "unified pass", shop_name: "Pitchside" });
   await api("POST", "/api/v1/products", { name: "Team Kit", prices: { standard: 650 } });
   await api("PUT", "/api/v1/shop", { settings: { payments: { upi: true, cod: false }, delivery_fee: 0 } });
 });
@@ -134,7 +134,7 @@ test("callback: code → system-user token → Instagram account → webhook sub
   assert.equal(sub.method, "POST");
   assert.equal(sub.query.subscribed_fields, "messages");
   const me = (await api("GET", "/api/v1/me")).data.shop;
-  assert.equal(me.instagram.username, "activewear.33");
+  assert.equal(me.instagram.username, "pitchside.store");
   assert.equal(me.instagram.expires_at, null, "this token doesn't expire");
   const alerts = (await api("GET", "/api/v1/alerts")).data.alerts;
   assert.ok(alerts.some((a) => a.body.includes("other.shop")), "told about the extra account it won't answer");
@@ -153,12 +153,12 @@ test("DM in → reply sent to graph.facebook.com/<ig id>/messages with the token
 
 test("order over Unified login: confirmation and UPI details both reach the customer", async () => {
   const before = sends().length;
-  await api("PUT", "/api/v1/shop", { settings: { upi_id: "aw33@okaxis" } });
+  await api("PUT", "/api/v1/shop", { settings: { upi_id: "shop@okaxis" } });
   await dm("book it", "u.2");
   await until(() => sends().length >= before + 2);
   const texts = sends().slice(before).map((b) => b.message.text);
   assert.match(texts[0], /Booked /);
-  assert.match(texts[1], /aw33@okaxis/);
+  assert.match(texts[1], /shop@okaxis/);
 });
 
 test("button refused → same message re-sent as text with the link", async () => {
@@ -166,11 +166,11 @@ test("button refused → same message re-sent as text with the link", async () =
   const ig = makeInstagram({ mode: "unified", appId: "a", appSecret: "b", configId: "c", redirectUri: "https://x/cb", fetchImpl: fakeFetch });
   rejectButtons = true;
   const n = calls.length;
-  await ig.sendButton({ token: "suat-token", igUserId: IG_ID }, CUSTOMER, "Order AW-1 · ₹650", "Pay ₹650", "https://rzp.io/i/abc");
+  await ig.sendButton({ token: "suat-token", igUserId: IG_ID }, CUSTOMER, "Order PS-1 · ₹650", "Pay ₹650", "https://rzp.io/i/abc");
   const tried = calls.slice(n).filter((c) => c.path.endsWith("/messages"));
   assert.equal(tried.length, 2);
   assert.ok(tried[0].body.message.attachment, "tried the button first");
-  assert.equal(tried[1].body.message.text, "Order AW-1 · ₹650\n\nPay ₹650: https://rzp.io/i/abc");
+  assert.equal(tried[1].body.message.text, "Order PS-1 · ₹650\n\nPay ₹650: https://rzp.io/i/abc");
 });
 
 test("if Meta's account list comes back empty, the token's granted permissions find the account", async () => {
@@ -183,7 +183,7 @@ test("if Meta's account list comes back empty, the token's granted permissions f
   assert.equal(dbg.query.access_token, `meta-123|${APP_SECRET_META}`, "uses the app token to read the grant");
   const me = (await api("GET", "/api/v1/me")).data.shop;
   assert.equal(me.instagram.connected, true);
-  assert.equal(me.instagram.username, "activewear.33");
+  assert.equal(me.instagram.username, "pitchside.store");
   assignedEmpty = false;
 });
 
@@ -208,7 +208,7 @@ test("Meta names no account at all → Shopkeep keeps the connection and asks fo
   const ok = await api("POST", "/api/v1/instagram/account", { ig_user_id: ` ${IG_ID} ` });
   assert.equal(ok.status, 200);
   assert.equal(ok.data.shop.instagram.connected, true);
-  assert.equal(ok.data.shop.instagram.username, "activewear.33");
+  assert.equal(ok.data.shop.instagram.username, "pitchside.store");
   const sub = calls.slice(n).find((c) => c.path === `/v27.0/${IG_ID}/subscribed_apps`);
   assert.equal(sub.query.access_token, "suat-token", "uses the kept connection");
   me = (await api("GET", "/api/v1/me")).data.shop;

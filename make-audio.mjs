@@ -3,9 +3,9 @@
 //   node make-audio.mjs
 //
 // Reads video/timeline.json (written by record-video.mjs) and creates:
-//   video/activewear33-pitch-eric.mp4         – score + sound effects + ElevenLabs voice (needs ELEVENLABS_API_KEY in .env)
-//   video/activewear33-pitch-robot-voice.mp4  – same with the Windows robot voice (no key, or --robot)
-//   video/activewear33-pitch-music-only.mp4   – score + sound effects, no voice (record your own over it)
+//   video/shopkeep-pitch-eric.mp4         – score + sound effects + ElevenLabs voice (needs ELEVENLABS_API_KEY in .env)
+//   video/shopkeep-pitch-robot-voice.mp4  – same with the Windows robot voice (no key, or --robot)
+//   video/shopkeep-pitch-music-only.mp4   – score + sound effects, no voice (record your own over it)
 //
 // Everything is synthesised here – no samples or copyrighted music:
 //   • score: dark A-minor pads for the problem, a riser, then a brighter pulse
@@ -437,7 +437,7 @@ function findFfmpeg() {
 const ffmpeg = findFfmpeg();
 const ffprobe = ffmpeg === "ffmpeg" ? "ffprobe" : path.join(path.dirname(ffmpeg), "ffprobe.exe");
 const durOf = (f) => Number(execFileSync(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString().trim());
-const silent = path.join(VID, "activewear33-pitch-silent.mp4");
+const silent = path.join(VID, "shopkeep-pitch-silent.mp4");
 
 // ── voice-over ─────────────────────────────────────────────────────────────────
 // ElevenLabs (default voice "Eric") when ELEVENLABS_API_KEY is in .env; otherwise the
@@ -535,9 +535,9 @@ const encode = ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+fa
 execFileSync(ffmpeg, [
   "-y", "-loglevel", "error", "-i", silent, "-i", musicWav, "-i", sfxWav,
   "-filter_complex", "[1:a]volume=0.62[m];[2:a]volume=0.8[f];[m][f]amix=inputs=2:normalize=0,alimiter=limit=0.95,loudnorm=I=-15:TP=-1.5:LRA=11[a]",
-  "-map", "0:v", "-map", "[a]", ...encode, path.join(VID, "activewear33-pitch-music-only.mp4"),
+  "-map", "0:v", "-map", "[a]", ...encode, path.join(VID, "shopkeep-pitch-music-only.mp4"),
 ], { stdio: "inherit" });
-console.log("Saved video/activewear33-pitch-music-only.mp4");
+console.log("Saved video/shopkeep-pitch-music-only.mp4");
 
 // 2) with the robot voice, music ducking under it
 if (voiceFiles.length) {
@@ -558,6 +558,6 @@ if (voiceFiles.length) {
     `[2:a]volume=0.7[f]`,
     `[vo1][md][f]amix=inputs=3:normalize=0,alimiter=limit=0.95,loudnorm=I=-15:TP=-1.5:LRA=11[a]`,
   ].join(";");
-  execFileSync(ffmpeg, ["-y", "-loglevel", "error", ...inputs, "-filter_complex", graph, "-map", "0:v", "-map", "[a]", ...encode, path.join(VID, `activewear33-pitch-${voiceLabel}.mp4`)], { stdio: "inherit" });
-  console.log(`Saved video/activewear33-pitch-${voiceLabel}.mp4`);
+  execFileSync(ffmpeg, ["-y", "-loglevel", "error", ...inputs, "-filter_complex", graph, "-map", "0:v", "-map", "[a]", ...encode, path.join(VID, `shopkeep-pitch-${voiceLabel}.mp4`)], { stdio: "inherit" });
+  console.log(`Saved video/shopkeep-pitch-${voiceLabel}.mp4`);
 }

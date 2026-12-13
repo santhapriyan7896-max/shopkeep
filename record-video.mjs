@@ -2,7 +2,7 @@
 //
 // Needs: the demo server running (npm start), Google Chrome or Edge, and ffmpeg.
 // Run:   node record-video.mjs            (optional: --phone "+91 98xxx xxxxx" for a contact line)
-// Output: video/activewear33-pitch-silent.mp4 + video/timeline.json (scene marks + sound cues)
+// Output: video/shopkeep-pitch-silent.mp4 + video/timeline.json (scene marks + sound cues)
 // Then:   node make-audio.mjs              → adds music, sound effects and the voice-over
 
 import puppeteer from "puppeteer-core";
@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.join(here, "video");
 fs.mkdirSync(outDir, { recursive: true });
 const raw = path.join(outDir, "raw-recording.mp4");
-const final = path.join(outDir, "activewear33-pitch-silent.mp4");
+const final = path.join(outDir, "shopkeep-pitch-silent.mp4");
 
 const args = process.argv.slice(2);
 const params = new URLSearchParams();

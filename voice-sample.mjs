@@ -116,7 +116,7 @@ const d = lines.map((l) => Math.round((l.t - start) * 1000));
 const out = path.join(VID, `sample-${voiceName.split(" ")[0].toLowerCase()}.mp4`);
 execFileSync(ffmpeg, [
   "-y", "-loglevel", "error",
-  "-ss", start.toFixed(2), "-t", len.toFixed(2), "-i", path.join(VID, "activewear33-pitch-music-only.mp4"),
+  "-ss", start.toFixed(2), "-t", len.toFixed(2), "-i", path.join(VID, "shopkeep-pitch-music-only.mp4"),
   "-i", files[0], "-i", files[1],
   "-filter_complex",
   [

@@ -1,10 +1,10 @@
 // The sales assistant for one shop: builds its prompt from the shop's own settings and
 // catalog, and runs the tools (orders, leads, hand-offs) against the database.
 
-import "../validate.js"; // phone + address checks (globalThis.AW33Validate)
+import "../validate.js"; // phone + address checks (globalThis.SKValidate)
 import * as repo from "./repo.mjs";
 
-const V = globalThis.AW33Validate;
+const V = globalThis.SKValidate;
 const code = (p) => p.id.slice(0, 8); // short product id for the model
 
 // Postgres stores sizes as a JSON object and doesn't keep key order, so sort them:

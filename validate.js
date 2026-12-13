@@ -128,5 +128,5 @@
     };
   }
 
-  globalThis.AW33Validate = { checkPhone, checkPincode, checkAddress };
+  globalThis.SKValidate = { checkPhone, checkPincode, checkAddress };
 })();

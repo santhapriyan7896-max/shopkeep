@@ -1,11 +1,11 @@
-// Offline demo assistant for Activewear33.
+// Offline demo assistant for Pitchside.
 // Answers like the shop's own staff would in DMs: short lines, plain words,
 // light Tanglish when the customer writes that way, almost no emoji.
 // It never claims to be a person — if asked, it says it's the after-hours auto-reply.
 // Works in the browser and in Node (for tests). No internet or API key needed.
 
 (function () {
-  const C = globalThis.AW33_CATALOG;
+  const C = globalThis.SK_CATALOG;
   if (!C) throw new Error("catalog.js must be loaded before bot.js");
 
   const rupee = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -195,7 +195,7 @@
 
     // Honest about being automated.
     if (has(t, I.botQ)) {
-      say(`This is Activewear33's after-hours auto reply 🙂 I can help with price, sizes and orders.`);
+      say(`This is Pitchside's after-hours auto reply 🙂 I can help with price, sizes and orders.`);
       say(`Our team is online from 9 AM for anything else.`);
       return done();
     }
@@ -268,7 +268,7 @@
     let answered = false;
 
     if (I.greeting.test(t) && !found.length && !category) {
-      say(tg || s.addr ? `Hi${a}! Thanks for reaching out to Activewear33 😊` : `Hi! Thanks for reaching out to Activewear33 😊`);
+      say(tg || s.addr ? `Hi${a}! Thanks for reaching out to Pitchside 😊` : `Hi! Thanks for reaching out to Pitchside 😊`);
       say(tg ? `Product name illa screenshot anuppunga, price and size solren.` : `Send the product name or a screenshot, I'll tell you the price and sizes.`);
       return done();
     }
@@ -483,7 +483,7 @@
   // Steps: details → (phone fix) → (pincode / address fix) → (door no.) → payment.
   // UPI: order waits for payment, then confirms itself. COD: goes to the team for review.
   function continueOrder(s, raw, t, say, events) {
-    const V = globalThis.AW33Validate;
+    const V = globalThis.SKValidate;
     const tg = s.tanglish;
     const o = s.order;
 
@@ -525,7 +525,7 @@
 
   // Ask for whatever is still missing or wrong; otherwise move to payment.
   function nextOrderStep(s, say, phoneCheck) {
-    const V = globalThis.AW33Validate;
+    const V = globalThis.SKValidate;
     const tg = s.tanglish;
     const o = s.order;
     if (!o.phone) {
@@ -568,7 +568,7 @@
     const ship = item >= S.freeAbove ? 0 : S.charge;
     const cod = pay === "COD" ? C.shop.codFee : 0;
     const total = item + ship + cod;
-    const id = "AW33-" + s.orderSeq++;
+    const id = "PS-" + s.orderSeq++;
     const pin = o.pincode || "";
     const eta = pin.startsWith("641") || pin.startsWith("642") ? `${S.local} (Coimbatore)` : /^6[0-4]/.test(pin) ? S.state : S.india;
     // Clean delivery address: drop the name and any phone-number-looking parts
@@ -697,5 +697,5 @@
     s.team = {};
   }
 
-  globalThis.AW33Bot = { newState, reply, normalize, findProducts, findSize, recommendSize, catalog: C };
+  globalThis.SKBot = { newState, reply, normalize, findProducts, findSize, recommendSize, catalog: C };
 })();

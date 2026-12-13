@@ -23,7 +23,7 @@ export async function makeAi(env = process.env) {
 async function makeClaude(env) {
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
   const client = new Anthropic();
-  const model = env.SHOPKEEP_MODEL || env.AW33_MODEL || "claude-opus-5-5";
+  const model = env.SHOPKEEP_MODEL || "claude-opus-5-5";
   const effort = env.SHOPKEEP_EFFORT || "low"; // short DM replies don't need deep thinking
 
   async function run({ system, messages, tools, runTool }) {

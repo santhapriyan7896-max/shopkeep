@@ -6,7 +6,7 @@ import "../validate.js";
 import "../bot.js";
 import "../scenarios.js";
 
-const B = globalThis.AW33Bot;
+const B = globalThis.SKBot;
 function talk(lines) {
   const s = B.newState();
   const all = [];
@@ -18,14 +18,14 @@ function talk(lines) {
 }
 
 test("every demo scenario runs without errors and says something each turn", () => {
-  for (const sc of globalThis.AW33_SCENARIOS) {
+  for (const sc of globalThis.SK_SCENARIOS) {
     const { all } = talk(sc.steps.filter((st) => st.text).map((st) => ({ text: st.text, sharedProductId: st.share })));
     all.forEach((r, i) => assert.ok(r.messages.length > 0, `${sc.id} step ${i} had no reply`));
   }
 });
 
 test("F1 scenario books an order with the right total", () => {
-  const sc = globalThis.AW33_SCENARIOS.find((s) => s.id === "f1");
+  const sc = globalThis.SK_SCENARIOS.find((s) => s.id === "f1");
   const { all } = talk(sc.steps.map((s) => s.text));
   const order = all.flatMap((r) => r.events).find((e) => e.type === "order");
   assert.equal(order.productId, "f1-ferrari");
@@ -34,7 +34,7 @@ test("F1 scenario books an order with the right total", () => {
 });
 
 test("team order becomes a priority lead with an estimate", () => {
-  const sc = globalThis.AW33_SCENARIOS.find((s) => s.id === "team");
+  const sc = globalThis.SK_SCENARIOS.find((s) => s.id === "team");
   const { all } = talk(sc.steps.map((s) => s.text));
   const lead = all.flatMap((r) => r.events).find((e) => e.type === "lead");
   assert.equal(lead.qty, 15);
@@ -60,7 +60,7 @@ test("shoe sizes, half sizes and delivery questions", () => {
 });
 
 test("replies stay plain: no markdown, no salesy filler, at most one emoji per message", () => {
-  for (const sc of globalThis.AW33_SCENARIOS) {
+  for (const sc of globalThis.SK_SCENARIOS) {
     const { all } = talk(sc.steps.filter((st) => st.text).map((st) => ({ text: st.text, sharedProductId: st.share })));
     for (const m of all.flatMap((r) => r.messages)) {
       assert.doesNotMatch(m.text, /\*\*|Great choice|Absolutely|happy to help| — /, `${sc.id}: ${m.text}`);
@@ -86,7 +86,7 @@ test("'anywhere in India' does not open the India jersey", () => {
 });
 
 // ── phone, address and payment rules ──────────────────────
-const V = globalThis.AW33Validate;
+const V = globalThis.SKValidate;
 
 test("10-digit phone checker", () => {
   for (const ok of ["9876543210", "+91 98765 43210", "098765 43210", "91-98765-43210", "6000000001"]) assert.ok(V.checkPhone(ok).ok, ok);
@@ -105,7 +105,7 @@ test("address checker: pincode, city match, door number", () => {
 });
 
 test("bad phone and wrong pincode are asked again before payment", () => {
-  const sc = globalThis.AW33_SCENARIOS.find((s) => s.id === "checks");
+  const sc = globalThis.SK_SCENARIOS.find((s) => s.id === "checks");
   const { all } = talk(sc.steps.filter((s) => s.text).map((s) => s.text));
   assert.match(all[2].messages[0].text, /9 digits/);
   assert.match(all[3].messages[0].text, /but the address says Bangalore/);
@@ -115,10 +115,10 @@ test("bad phone and wrong pincode are asked again before payment", () => {
 });
 
 test("UPI waits for payment, COD goes to review", () => {
-  const upi = globalThis.AW33_SCENARIOS.find((s) => s.id === "reel");
+  const upi = globalThis.SK_SCENARIOS.find((s) => s.id === "reel");
   const u = talk(upi.steps.filter((s) => s.text).map((s) => ({ text: s.text, sharedProductId: s.share })));
   assert.equal(u.all.flatMap((r) => r.events).find((e) => e.type === "order").status, "awaiting_payment");
-  const cod = globalThis.AW33_SCENARIOS.find((s) => s.id === "f1");
+  const cod = globalThis.SK_SCENARIOS.find((s) => s.id === "f1");
   const c = talk(cod.steps.map((s) => s.text));
   assert.equal(c.all.flatMap((r) => r.events).find((e) => e.type === "order").status, "review");
 });

@@ -4,11 +4,11 @@
 //  - COD: order goes to "Needs review"; when the owner confirms it on the dashboard,
 //         the customer gets a confirmation message here.
 (function () {
-  const C = globalThis.AW33_CATALOG;
-  const Bot = globalThis.AW33Bot;
-  const Store = globalThis.AW33Store;
-  const SCENARIOS = globalThis.AW33_SCENARIOS;
-  const FULL = globalThis.AW33_FULL_DEMO;
+  const C = globalThis.SK_CATALOG;
+  const Bot = globalThis.SKBot;
+  const Store = globalThis.SKStore;
+  const SCENARIOS = globalThis.SK_SCENARIOS;
+  const FULL = globalThis.SK_FULL_DEMO;
   const byId = Object.fromEntries(C.products.map((p) => [p.id, p]));
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,7 +39,7 @@
   let payResolve = null;
   const knownStatus = {}; // order id → last status we told the customer about
   let timing = { typing: null, pause: null }; // set by the pitch film
-  const emit = (name, detail) => window.dispatchEvent(new CustomEvent("aw33:" + name, { detail }));
+  const emit = (name, detail) => window.dispatchEvent(new CustomEvent("sk:" + name, { detail }));
 
   function newStats() {
     return { msgs: 0, views: {} };
@@ -73,7 +73,7 @@
     clearTimeout(toast.t);
     toast.t = setTimeout(() => els.toast.classList.remove("on"), 2200);
   }
-  const avatar = '<span class="avatar"><b>AW</b><small>33</small></span>';
+  const avatar = '<span class="avatar"><b>PS</b></span>';
   function posterBg(p) {
     return p.image
       ? `background-image:url('${p.image}')`
@@ -86,7 +86,7 @@
   }
   function igIntro() {
     els.ig.innerHTML = `<div class="ig-intro">${avatar}
-      <h3>Activewear33 | Sportswear</h3><p>activewear.33 · Instagram</p><p>8,885 followers · 70 posts</p>
+      <h3>Pitchside | Sportswear</h3><p>pitchside.store · Instagram</p><p>5,240 followers · 70 posts</p>
       <span class="btn">View profile</span></div>`;
     lastStamp = -999;
   }
@@ -102,10 +102,10 @@
   function addShared(p) {
     const d = document.createElement("div");
     d.className = "shared";
-    d.innerHTML = `<div class="top">${avatar}activewear.33</div>
+    d.innerHTML = `<div class="top">${avatar}pitchside.store</div>
       <div class="img" style="${posterBg(p)}"><svg class="reel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M3 8.5h18M9 3l3 5.5M14.5 3l3 5.5" stroke="#fff" stroke-width="2"/><path d="m10 12 4.5 2.6L10 17.2Z" fill="#fff"/></svg>
       ${p.image ? "" : `<span class="poster">${esc(p.short)}</span>`}</div>
-      <div class="cap"><b>activewear.33</b>${esc(p.name)} · DM for size and price</div>`;
+      <div class="cap"><b>pitchside.store</b>${esc(p.name)} · DM for size and price</div>`;
     els.ig.appendChild(d);
   }
   function addOut(text) {
@@ -137,7 +137,7 @@
     const b = document.createElement("button");
     b.className = "paylink";
     b.dataset.order = order.id;
-    b.innerHTML = `<div class="pl-top"><b>Pay ${rupee(order.amount)} · Activewear33</b><span>UPI payment for order ${esc(order.id)}</span></div><span class="pl-btn">Tap to pay</span>`;
+    b.innerHTML = `<div class="pl-top"><b>Pay ${rupee(order.amount)} · Pitchside</b><span>UPI payment for order ${esc(order.id)}</span></div><span class="pl-btn">Tap to pay</span>`;
     b.onclick = () => openPay(order.id);
     emit("msg", { dir: "in" });
     addInNode(b);
@@ -258,7 +258,7 @@
     if (o.paid) return toast("Already paid");
     payingOrder = o;
     els.payBody.innerHTML = `
-      <div class="pay-merchant">${avatar}<div><b>Activewear33</b><span>Coimbatore · verified merchant</span></div></div>
+      <div class="pay-merchant">${avatar}<div><b>Pitchside</b><span>Coimbatore · verified merchant</span></div></div>
       <div class="pay-amount">${rupee(o.amount)}</div>
       <div class="pay-item">Order ${esc(o.id)}<br>${esc(o.product)} – ${esc(o.size)}${o.version ? ", " + esc(o.version) : ""}${o.print ? ", " + esc(o.print) : ""}<br>Deliver to ${esc(o.name || "")}, ${esc(o.pincode || "")}</div>
       <div class="pay-h">Pay with UPI app</div>
@@ -278,7 +278,7 @@
     els.payBody.innerHTML = `<div class="pay-wait"><div class="spinner"></div><b>Waiting for payment</b><p>Approve ${rupee(o.amount)} in ${esc(app)}</p></div>`;
     await sleep(2200);
     const utr = String(Math.floor(1e11 + Math.random() * 9e11));
-    els.payBody.innerHTML = `<div class="pay-done"><div class="tick">✓</div><h4>Payment successful</h4><p>${rupee(o.amount)} paid to Activewear33</p><p>Order ${esc(o.id)} confirmed</p><div class="utr">UPI ref ${utr.replace(/(\d{4})(?=\d)/g, "$1 ")}</div><p style="margin-top:22px;color:#9ca3af;font-size:12px">Returning to Instagram…</p></div>`;
+    els.payBody.innerHTML = `<div class="pay-done"><div class="tick">✓</div><h4>Payment successful</h4><p>${rupee(o.amount)} paid to Pitchside</p><p>Order ${esc(o.id)} confirmed</p><div class="utr">UPI ref ${utr.replace(/(\d{4})(?=\d)/g, "$1 ")}</div><p style="margin-top:22px;color:#9ca3af;font-size:12px">Returning to Instagram…</p></div>`;
     Store.updateOrder(o.id, { status: "confirmed", paid: true, utr, paidVia: app, paidAt: clock(minutes).long }, `Paid ${rupee(o.amount)} via ${app} · UPI ref ${utr} · confirmed automatically`);
     knownStatus[o.id] = "confirmed";
     emit("pay", { stage: "paid", id: o.id });
@@ -577,7 +577,7 @@
   init();
 
   // Small API for the pitch film (pitch.html) to drive the demo.
-  window.AW33Demo = {
+  window.SKDemo = {
     run: (id) => run(() => runScenario(SCENARIOS.find((s) => s.id === id))),
     reset: resetAll,
     morning: morningSummary,

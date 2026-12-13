@@ -1,25 +1,21 @@
-// Product catalog + shop info for the Activewear33 demo.
+// Product catalog + shop info for the demo shop, "Pitchside" (made up).
 //
-// Products, sizes, offers, address and phone come from @activewear.33's own
-// Instagram posts (read Nov 2026). Their posts never show prices ("DM for size
-// and price"), so:
-// ⚠ EVERY PRICE AND STOCK COUNT BELOW IS A SAMPLE. Replace with the shop's real
-// numbers before showing the demo to the owner. Everything the bot says comes
-// from this file.
+// The shop, its address, phone, prices and stock are all sample data.
+// Everything the demo assistant says comes from this file.
 //
 // Optional: drop screenshots of their posts into ./images and set `image`
 // on a product (e.g. image: "images/predator.jpg") to show the real photo.
 
-globalThis.AW33_CATALOG = {
+globalThis.SK_CATALOG = {
   shop: {
-    name: "Activewear33",
-    handle: "activewear.33",
+    name: "Pitchside",
+    handle: "pitchside.store",
     tagline: "Premium Sportswear & Custom Teamwear",
-    address: "Nava India Road, Karpakkal Thottam, PN Palayam, Coimbatore",
-    landmark: "Near Sri Ramakrishna College of Arts and Science",
-    phone: "+91 88709 21208",
-    mapsUrl: "https://maps.google.com/?q=Activewear33+PN+Palayam+Coimbatore",
-    staffHours: "9:00 AM – 10:30 PM", // from their story
+    address: "14 Cross Cut Road, Gandhipuram, Coimbatore",
+    landmark: "Near the Gandhipuram bus stand",
+    phone: "+91 98765 43210",
+    mapsUrl: "https://maps.google.com/?q=Gandhipuram+Coimbatore",
+    staffHours: "9:00 AM – 10:30 PM",
     storeHours: "10:00 AM – 9:30 PM, all days", // SAMPLE — confirm
     shipping: {
       local: "same / next day", // inside Coimbatore — SAMPLE
@@ -135,8 +131,8 @@ globalThis.AW33_CATALOG = {
     { id: "tr-halfzip", category: "training", name: "4-Way Nylon Half Zipper", short: "Half zipper",
       keys: ["half zip", "half zipper", "zipper tshirt", "4 way nylon", "nylon"], emoji: "🧥", colors: ["#0f172a", "#38bdf8"],
       price: 699, sizes: { M: 5, L: 5, XL: 5, XXL: 5 }, colour: "Club & country designs" },
-    { id: "tr-aw33-jacket", category: "training", name: "Activewear33 Upper Jacket (our own brand)", short: "AW33 Upper Jacket",
-      keys: ["jacket", "upper jacket", "aw33 jacket", "activewear33 jacket"], emoji: "🧥", colors: ["#000000", "#e1306c"],
+    { id: "tr-own-jacket", category: "training", name: "Pitchside Upper Jacket (our own brand)", short: "Pitchside Jacket",
+      keys: ["jacket", "upper jacket", "pitchside jacket", "own brand jacket"], emoji: "🧥", colors: ["#000000", "#e1306c"],
       price: 1199, sizes: { S: 5, M: 5, L: 5, XL: 5, XXL: 5 }, colour: "Black", note: "Our first-ever own product 🖤" },
 
     // ── Accessories ──

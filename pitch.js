@@ -6,7 +6,7 @@
 const PITCH = {
   product: "Shopkeep",
   team: "Team Coge",
-  shop: "Activewear33",
+  shop: "Pitchside",
   contact: "",
 };
 
@@ -19,8 +19,8 @@ const PITCH = {
   const stage = $("stage");
   const phonesFrame = $("phones");
   const dashFrame = $("dash");
-  const C = globalThis.AW33_CATALOG;
-  let P; // phones window (AW33Demo lives here)
+  const C = globalThis.SK_CATALOG;
+  let P; // phones window (SKDemo lives here)
   let D; // dashboard window
 
   // Sound cues + scene marks, logged with their time so the sound track matches the picture.
@@ -150,13 +150,13 @@ const PITCH = {
   async function film() {
     film0.t = performance.now();
     window.__filmStartEpoch = Date.now();
-    P.AW33Demo.filmMode();
-    P.AW33Demo.reset();
-    P.AW33Demo.setTiming({ typing: 15, pause: 800 });
-    P.addEventListener("aw33:step", onStep);
-    P.addEventListener("aw33:pay", onPay);
-    P.addEventListener("aw33:wa", onWa);
-    P.addEventListener("aw33:msg", (e) => cue(e.detail.dir === "out" ? "send" : "recv"));
+    P.SKDemo.filmMode();
+    P.SKDemo.reset();
+    P.SKDemo.setTiming({ typing: 15, pause: 800 });
+    P.addEventListener("sk:step", onStep);
+    P.addEventListener("sk:pay", onPay);
+    P.addEventListener("sk:wa", onWa);
+    P.addEventListener("sk:msg", (e) => cue(e.detail.dir === "out" ? "send" : "recv"));
 
     // 1 · The problem
     mark("intro", "11:47 PM, someone wants to buy");
@@ -181,18 +181,18 @@ const PITCH = {
         "You posted this.",
         "Because the messages don't stop at night.",
         `<div class="story rise"><div class="bars"><i></i><i></i><i></i><i></i></div>
-          <div class="who"><span class="av"><b>AW</b><small>33</small></span>activewear.33 <span>10h</span></div>
+          <div class="who"><span class="av"><b>PS</b></span>pitchside.store <span>10h</span></div>
           <div class="txt"><u>Important Notice</u>We have been receiving a high volume of enquiries even after midnight.<br><br>Please note, we will not be able to reply during midnight hours.<br><br>Our team will respond to all your messages between 9:00 AM – 10:30 PM only.</div></div>`
       )
     );
     await sleep(3700);
 
     mark("posts", "70 posts, no prices");
-    const tiles = ["fb-realmadrid", "f1-ferrari", "cl-predator", "ct-argentina", "nba-jordan", "fb-barcelona", "f1-mercedes", "tr-aw33-jacket", "ct-india"]
+    const tiles = ["fb-realmadrid", "f1-ferrari", "cl-predator", "ct-argentina", "nba-jordan", "fb-barcelona", "f1-mercedes", "tr-own-jacket", "ct-india"]
       .map((id) => C.products.find((p) => p.id === id))
       .map((p) => `<div class="post" style="background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.55)),linear-gradient(150deg,${p.colors[0]},${p.colors[1]})"><em>DM for price</em><b>${p.short}</b></div>`)
       .join("");
-    await showScene(split("@activewear.33", "70 posts. Not one shows a price.", "So everyone who's interested has to DM you, day and night.", `<div class="posts rise">${tiles}</div>`), {
+    await showScene(split("@pitchside.store", "70 posts. Not one shows a price.", "So everyone who's interested has to DM you, day and night.", `<div class="posts rise">${tiles}</div>`), {
       sound: "impact",
     });
     await sleep(3500);
@@ -229,20 +229,20 @@ const PITCH = {
     $("brandbar").classList.add("on");
     mark("demo", "Shared reel, Price??, Tanglish reply, UPI payment");
     cue("impact");
-    await P.AW33Demo.run("reel");
+    await P.SKDemo.run("reel");
     await sleep(2200);
 
     // 3 · A team-kit enquiry becomes a lead
     right();
     mark("team", "Team kit enquiry becomes a lead");
-    await P.AW33Demo.run("team");
+    await P.SKDemo.run("team");
     await sleep(2200);
 
     // 4 · Morning summary
     mark("morning", "9 AM WhatsApp summary");
     cue("swell");
     left("9:00 AM", "You wake up to one summary");
-    P.AW33Demo.morning();
+    P.SKDemo.morning();
     await sleep(4500);
     left();
     right();
@@ -314,10 +314,10 @@ const PITCH = {
 
   // A COD order from earlier in the night, for the dashboard scene.
   function seedCodOrder() {
-    const V = D.AW33Validate;
+    const V = D.SKValidate;
     const address = "12 Gandhi St, RS Puram, Coimbatore 641002";
-    D.AW33Store.addOrder({
-      id: "AW33-" + D.AW33Store.nextOrderNo(),
+    D.SKStore.addOrder({
+      id: "PS-" + D.SKStore.nextOrderNo(),
       product: "Ferrari F1 Jersey", productId: "f1-ferrari", size: "M", version: null, print: null,
       item: 899, delivery: 70, codFee: 50, amount: 1019, payment: "COD", status: "review",
       eta: "same / next day (Coimbatore)", name: "Karthik", phone: "9876543210", address, pincode: "641002",
