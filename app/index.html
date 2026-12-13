@@ -11,7 +11,7 @@
   <!-- signed out -->
   <main id="auth" class="auth" hidden>
     <div class="auth-card">
-      <div class="auth-brand"><img src="/shopkeep-logo.svg" alt="" />Shopkeep</div>
+      <div class="auth-brand wordmark">shopkeep</div>
       <h1 id="auth-title">Sign in</h1>
       <form id="auth-form" autocomplete="on">
         <label data-signup>Your name<input name="name" autocomplete="name" /></label>
@@ -27,7 +27,7 @@
       <p class="auth-help" id="forgot-help" hidden>Message us on WhatsApp or email <a href="mailto:cogepvt@gmail.com?subject=Shopkeep%20password%20reset">cogepvt@gmail.com</a> from your account's email address, and we'll send you a link to set a new password.</p>
     </div>
     <div class="auth-card" id="reset-card" hidden>
-      <div class="auth-brand"><img src="/shopkeep-logo.svg" alt="" />Shopkeep</div>
+      <div class="auth-brand wordmark">shopkeep</div>
       <h1>Set a new password</h1>
       <form id="reset-form">
         <label>New password<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
@@ -41,7 +41,7 @@
   <!-- signed in -->
   <div id="shell" class="shell" hidden>
     <aside class="side">
-      <div class="side-brand"><img src="/shopkeep-logo.svg" alt="" /><div><b id="shop-name">Shop</b><span id="bot-state">Assistant off</span></div></div>
+      <div class="side-brand"><span class="wordmark">shopkeep</span><div><b id="shop-name">Shop</b><span id="bot-state">Assistant off</span></div></div>
       <nav class="nav">
         <a href="#home" data-view="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
         <a href="#inbox" data-view="inbox"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Inbox<em id="badge-inbox" hidden></em></a>

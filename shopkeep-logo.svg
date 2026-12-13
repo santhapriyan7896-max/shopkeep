@@ -1,10 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Shopkeep mark: a chat bubble under a striped shop awning -->
-  <defs><clipPath id="sk-awning"><path d="M4 16A10 10 0 0 1 14 6h36a10 10 0 0 1 10 10v7a7 7 0 0 1-14 0a7 7 0 0 1-14 0a7 7 0 0 1-14 0a7 7 0 0 1-14 0Z"/></clipPath></defs>
-  <path d="M14 6h36a10 10 0 0 1 10 10v24a10 10 0 0 1-10 10H28l-13 10V50h-1A10 10 0 0 1 4 40V16A10 10 0 0 1 14 6Z" fill="#2ED47A"/>
-  <g clip-path="url(#sk-awning)">
-    <rect width="64" height="40" fill="#F4F1E8"/>
-    <rect x="4" width="14" height="40" fill="#0E2A1B"/>
-    <rect x="32" width="14" height="40" fill="#0E2A1B"/>
-  </g>
+  <!-- Shopkeep favicon: the "s" from the wordmark -->
+  <rect width="64" height="64" rx="16" fill="#2ED47A"/>
+  <text x="32" y="47" text-anchor="middle" font-family="'Segoe UI Variable Display','Segoe UI','SF Pro Display',-apple-system,Roboto,Arial,sans-serif" font-size="50" font-weight="700" fill="#0E2A1B">s</text>
 </svg>
