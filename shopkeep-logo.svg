@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Shopkeep icon: a hand-drawn italic "s" -->
-  <rect width="64" height="64" rx="16" fill="#0E2A1B"/>
-  <path transform="translate(7 0) skewX(-12)" d="M44.5 20.5C41 15.5 22 14 21.5 24.5S44 31 43.5 41.5 25 51 19.5 44" fill="none" stroke="#2ED47A" stroke-width="9" stroke-linecap="round"/>
+  <!-- Shopkeep icon: a serif italic "s" -->
+  <rect width="64" height="64" rx="16" fill="#2ED47A"/>
+  <text x="32" y="48" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-style="italic" font-weight="700" font-size="66" fill="#0E2A1B">s</text>
 </svg>
