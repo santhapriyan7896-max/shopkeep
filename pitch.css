@@ -30,6 +30,7 @@ iframe { border: 0; }
 .brandbar { position: absolute; left: 64px; top: 48px; display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 600; letter-spacing: -0.3px; opacity: 0; transition: opacity .8s var(--ease); z-index: 5; }
 .brandbar img { width: 44px; height: 44px; }
 .brandbar.on { opacity: 1; }
+.brandbar .wm { font-weight: 700; letter-spacing: -0.045em; font-size: 38px; color: #2ed47a; }
 
 /* captions beside the product */
 .side { position: absolute; top: 50%; width: 360px; transform: translateY(calc(-50% + 14px)); opacity: 0; transition: opacity .55s var(--ease), transform .55s var(--ease); z-index: 4; }

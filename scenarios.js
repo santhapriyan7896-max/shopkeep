@@ -76,8 +76,8 @@ globalThis.SK_SCENARIOS = [
   },
   {
     id: "offer",
-    label: "Diwali offer",
-    steps: [{ text: "any diwali offer on jerseys?" }, { text: "club jerseys" }],
+    label: "Offers",
+    steps: [{ text: "any offer on jerseys?" }, { text: "club jerseys" }],
   },
   {
     id: "complaint",

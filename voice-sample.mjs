@@ -68,7 +68,7 @@ const tl = JSON.parse(fs.readFileSync(path.join(VID, "timeline.json"), "utf8"));
 const at = (k) => tl.marks.find((m) => m.key === k).t;
 const lines = [
   { t: at("whatif") + 0.3, text: "So what if every DM got a reply in seconds… even at 1 AM?" },
-  { t: at("demo") + 0.6, text: "Here's a customer at 1 AM, sharing your Real Madrid reel and asking, “Price?” They get the price, the sizes, and your Diwali offer straight away. In Tanglish, the way your team talks." },
+  { t: at("demo") + 0.6, text: "Here's a customer at 1 AM, sharing your Real Madrid reel and asking, “Price?” They get the price, the sizes, and your combo offer straight away. In Tanglish, the way your team talks." },
 ];
 
 const files = [];

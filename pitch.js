@@ -5,9 +5,10 @@
 // Closing card details – edit here, or pass ?phone=... in the URL for a contact line.
 const PITCH = {
   product: "Shopkeep",
-  team: "Team Coge",
+  team: "CoGe",
   shop: "Pitchside",
-  contact: "",
+  site: "shopkeep-j2d1.onrender.com",
+  contact: "WhatsApp +91 78454 30208",
 };
 
 (function () {
@@ -37,7 +38,7 @@ const PITCH = {
   addEventListener("resize", fit);
   fit();
 
-  const LOGO = `<img class="mark rise" src="shopkeep-logo.svg" alt="" />`;
+  const LOGO = `<img class="mark rise" src="shopkeep-logo.svg" alt="" />`; // the serif "s" icon
   const ICON = {
     chat: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2ED47A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>',
     cart: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2ED47A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
@@ -139,11 +140,11 @@ const PITCH = {
   function onWa(e) {
     cue("ding");
     const t = e.detail.text || "";
-    if (t.startsWith("💰")) right("Your WhatsApp", "Paid order alert, with the full address");
-    else if (e.detail.cls === "lead") right("Your WhatsApp", "Team enquiry, ready to call in the morning");
-    else if (t.startsWith("🛒")) right("Your WhatsApp", "COD orders come to you for review");
-    else if (t.startsWith("⚠️")) right("Your WhatsApp", "Complaints come straight to you");
-    else if (t.startsWith("Good morning")) right("Your WhatsApp", "Last night's orders, payments and leads in one message");
+    if (t.startsWith("💰")) right("Your Shopkeep app", "Paid order, with the full address");
+    else if (e.detail.cls === "lead") right("Your Shopkeep app", "Team enquiry, ready to call in the morning");
+    else if (t.startsWith("🛒")) right("Your Shopkeep app", "COD orders wait for your review");
+    else if (t.startsWith("⚠️")) right("Your Shopkeep app", "Complaints are flagged for you");
+    else if (t.startsWith("Good morning")) right("Your Shopkeep app", "Last night's orders, payments and leads at a glance");
   }
 
   // ── the film ─────────────────────────────────────────────
@@ -165,7 +166,7 @@ const PITCH = {
         "Coimbatore · 11:47 PM",
         "Someone wants to buy a jersey from you.",
         "They're in your DMs right now.",
-        `<div class="lock"><div class="time rise">11:47</div><div class="date rise">Friday, 7 November</div>
+        `<div class="lock"><div class="time rise">11:47</div><div class="date rise">Friday</div>
           <div class="note rise"><i class="ic"></i><div><b>karthik_07</b><span>Price?? 🔥 Ferrari F1 jersey</span></div><small>now</small></div>
           <div class="note rise"><i class="ic"></i><div><b>riya.fit</b><span>L size iruka?</span></div><small>2m</small></div>
           <div class="note rise"><i class="ic"></i><div><b>arun_fc</b><span>15 team jerseys venum, rate?</span></div><small>9m</small></div></div>`
@@ -174,11 +175,11 @@ const PITCH = {
     );
     await sleep(1300);
 
-    mark("story", "Their own story: no replies at midnight");
+    mark("story", "A story many shops post");
     await showScene(
       split(
-        "Your Instagram story",
-        "You posted this.",
+        "Sound familiar?",
+        "Many shops post this.",
         "Because the messages don't stop at night.",
         `<div class="story rise"><div class="bars"><i></i><i></i><i></i><i></i></div>
           <div class="who"><span class="av"><b>PS</b></span>pitchside.store <span>10h</span></div>
@@ -187,12 +188,12 @@ const PITCH = {
     );
     await sleep(3700);
 
-    mark("posts", "70 posts, no prices");
+    mark("posts", "DM for price");
     const tiles = ["fb-realmadrid", "f1-ferrari", "cl-predator", "ct-argentina", "nba-jordan", "fb-barcelona", "f1-mercedes", "tr-own-jacket", "ct-india"]
       .map((id) => C.products.find((p) => p.id === id))
       .map((p) => `<div class="post" style="background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.55)),linear-gradient(150deg,${p.colors[0]},${p.colors[1]})"><em>DM for price</em><b>${p.short}</b></div>`)
       .join("");
-    await showScene(split("@pitchside.store", "70 posts. Not one shows a price.", "So everyone who's interested has to DM you, day and night.", `<div class="posts rise">${tiles}</div>`), {
+    await showScene(split("Your Instagram page", "Every post says “DM for price”.", "So everyone who's interested has to DM you, day and night.", `<div class="posts rise">${tiles}</div>`), {
       sound: "impact",
     });
     await sleep(3500);
@@ -239,7 +240,7 @@ const PITCH = {
     await sleep(2200);
 
     // 4 · Morning summary
-    mark("morning", "9 AM WhatsApp summary");
+    mark("morning", "9 AM summary");
     cue("swell");
     left("9:00 AM", "You wake up to one summary");
     P.SKDemo.morning();
@@ -284,11 +285,11 @@ const PITCH = {
     // 6 · What it does → what it is → who made it
     mark("close", "What it does");
     await showScene(
-      `<div class="features"><h2 class="rise">What ${PITCH.product} does for ${PITCH.shop}</h2><div class="grid4">
+      `<div class="features"><h2 class="rise">What ${PITCH.product} does for your shop</h2><div class="grid4">
         <div class="feat rise"><div class="ico">${ICON.chat}</div><h3>Replies in seconds</h3><p>Prices, sizes and offers, 24/7, in your customers' own language.</p></div>
         <div class="feat rise"><div class="ico">${ICON.cart}</div><h3>Takes orders and UPI</h3><p>Payment links inside Instagram. Paid orders confirm themselves.</p></div>
         <div class="feat rise"><div class="ico">${ICON.pin}</div><h3>Checks every address</h3><p>10-digit numbers and real pincodes, verified with India Post.</p></div>
-        <div class="feat rise"><div class="ico">${ICON.bell}</div><h3>Sends you what matters</h3><p>COD reviews, team-kit leads and complaints, on your WhatsApp.</p></div>
+        <div class="feat rise"><div class="ico">${ICON.bell}</div><h3>Flags what needs you</h3><p>COD reviews, team-kit leads and complaints, in your Shopkeep app.</p></div>
       </div></div>`,
       { stagger: 380 }
     );
@@ -296,13 +297,13 @@ const PITCH = {
     mark("product", "What it is");
     await showScene(
       `<div class="hero">${LOGO}<h1 class="rise">${PITCH.product}</h1><p class="rise">The sales assistant for shops that sell in DMs.</p>
-        <div class="pills rise"><span class="pill">Works in Instagram</span><span class="pill">Reports on WhatsApp</span><span class="pill go">Built for ${PITCH.shop}</span></div></div>`,
+        <div class="pills rise"><span class="pill">Works in Instagram</span><span class="pill">Built on Meta's official API</span><span class="pill go">No commission</span></div></div>`,
       { stagger: 450 }
     );
     await sleep(3600);
-    mark("brand", "Made by Team Coge");
+    mark("brand", "Made by CoGe");
     await showScene(
-      `<div class="hero">${LOGO}<h1 class="rise" style="font-size:88px">${PITCH.product}</h1><div class="made rise">Made by <b>${PITCH.team}</b></div>${
+      `<div class="hero">${LOGO}<h1 class="rise" style="font-size:88px">${PITCH.product}</h1><div class="made rise">Made by <b>${PITCH.team}</b></div><div class="made rise">${PITCH.site}</div>${
         PITCH.contact ? `<div class="made rise">${PITCH.contact}</div>` : ""
       }</div>`,
       { sound: "impact", stagger: 450 }

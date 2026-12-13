@@ -379,7 +379,7 @@
       answered = true;
     }
     if (has(t, I.offers)) {
-      say(`Diwali offer going on:\n${C.shop.offers.join("\n")}`);
+      say(`Offer going on:\n${C.shop.offers.join("\n")}`);
       answered = true;
     }
     if (has(t, I.contact) && !p) {
@@ -427,7 +427,7 @@
     if (Object.keys(p.sizes).length > 1) extra.push(`Sizes: ${sizesText(p)}${soldOut(p).length ? ` (${soldOut(p).join(", ")} sold out)` : ""}`);
     if (p.print) extra.push(tg ? `Name, number print venum na ${rupee(C.shop.printPrice)} extra` : `Name & number printing ${rupee(C.shop.printPrice)} extra`);
     if (p.note) extra.push(p.note);
-    if (p.versions && (p.category === "club" || p.category === "country")) extra.push(`Diwali combo offer if you take 3–4 jerseys`);
+    if (p.versions && (p.category === "club" || p.category === "country")) extra.push(`Combo offer if you take 3–4 jerseys`);
     if (extra.length) say(extra.join("\n"));
   }
 

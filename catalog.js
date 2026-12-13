@@ -27,7 +27,7 @@ globalThis.SK_CATALOG = {
     codFee: 50, // SAMPLE
     exchange: "size exchange within 7 days if unused, with tags", // SAMPLE
     printPrice: 150, // name & number printing, per jersey — SAMPLE
-    // From their Diwali posts
+    // Sample offers
     offers: [
       "Combo price when you take 3 or 4 jerseys (1–2 jerseys regular price)",
       "XXL offer – 3 pieces for ₹999",

@@ -1,4 +1,4 @@
-// Two-phone demo: customer's Instagram DM (left) + owner's WhatsApp alerts (right).
+// Two-phone demo: customer's Instagram DM (left) + owner's Shopkeep app feed (right).
 // Orders go into the shared store (store.js) so the owner dashboard sees them live.
 //  - UPI: a pay link appears in the chat → checkout sheet → paid → order confirms itself.
 //  - COD: order goes to "Needs review"; when the owner confirms it on the dashboard,
@@ -14,7 +14,6 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rupee = (n) => "₹" + Number(n).toLocaleString("en-IN");
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const DASH_URL = location.protocol.startsWith("http") ? `${location.origin}/dashboard.html` : "dashboard.html";
 
   const els = {
     ig: $("igMsgs"), wa: $("waMsgs"), input: $("input"), send: $("sendBtn"), compose: document.querySelector(".ig-compose"),
@@ -181,7 +180,7 @@
     }
   }
 
-  // ── WhatsApp side ───────────────────────────────────────
+  // ── owner's Shopkeep app feed ───────────────────────────
   function scrollWA() {
     els.wa.scrollTop = els.wa.scrollHeight;
   }
@@ -191,12 +190,13 @@
     day.className = "wa-day";
     day.textContent = "Today";
     els.wa.appendChild(day);
-    waSend("Night mode on 🌙\nI'll answer Instagram DMs till 9 AM and send you new orders, team enquiries and anything urgent here.", "", "10:30 PM");
+    waSend("Assistant on 🌙\nAnswering Instagram DMs till 9 AM. New orders, team enquiries and anything urgent show up here.", "", "10:30 PM");
   }
   function waSend(text, cls = "", time) {
     const d = document.createElement("div");
     d.className = "wa-bubble " + cls;
-    d.innerHTML = `${fmt(text)}<span class="t">${time || clock(minutes).long}</span>`;
+    const [first, ...rest] = String(text).split("\n");
+    d.innerHTML = `<b>${fmt(first)}</b>${rest.length ? "<br>" + fmt(rest.join("\n")) : ""}<span class="t">${time || clock(minutes).long}</span>`;
     els.wa.appendChild(d);
     scrollWA();
     emit("wa", { text, cls });
@@ -228,7 +228,7 @@
         if (order.status === "awaiting_payment") {
           addPayLink(order);
         } else {
-          waSend([`🛒 COD order to review – ${order.id}`, ...orderLines(order), `${rupee(order.amount)} · pay on delivery`, checkLine(order), `Review: ${DASH_URL}`].filter(Boolean).join("\n"));
+          waSend([`🛒 COD order to review – ${order.id}`, ...orderLines(order), `${rupee(order.amount)} · pay on delivery`, checkLine(order)].filter(Boolean).join("\n"));
         }
       }
       if (e.type === "lead") {
@@ -334,7 +334,6 @@
     const open = d.messages.filter((m) => m.status === "open");
     if (open.length) lines.push(`• ${open.length} message${open.length === 1 ? "" : "s"} waiting for you`);
     if (top.length) lines.push(`Most asked: ${top.join(", ")}`);
-    lines.push(`Dashboard: ${DASH_URL}`);
     waSend(lines.join("\n"));
   }
 

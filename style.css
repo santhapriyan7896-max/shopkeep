@@ -115,25 +115,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tile span { font-weight: 900; font-size: 11px; text-transform: uppercase; line-height: 1; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
 
 /* ── WhatsApp ────────────────────────────────────── */
-.wa { background: #0b141a; color: #e9edef; }
-.wa .statusbar { background: #1f2c34; }
-.wa-head { display: flex; align-items: center; gap: 10px; padding: 4px 12px 10px 8px; background: #1f2c34; }
-.wa-head .ico { color: #aebac1; width: 23px; height: 23px; }
-.wa-head .ico:last-child { margin-left: 4px; }
-.wa-head .who { flex: 1; line-height: 1.2; min-width: 0; }
-.wa-head .who b { display: block; font-size: 16px; font-weight: 500; }
-.wa-head .who span { font-size: 12px; color: #8696a0; }
-.wa-msgs { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; scroll-behavior: smooth;
-  background-image: radial-gradient(rgba(255,255,255,.025) 1px, transparent 1px); background-size: 18px 18px; }
-.wa-day { align-self: center; background: #182229; color: #8696a0; font-size: 12px; padding: 5px 10px; border-radius: 8px; margin: 4px 0 6px; }
-.wa-bubble { align-self: flex-start; max-width: 88%; background: #202c33; border-radius: 8px; border-top-left-radius: 0; padding: 6px 8px 5px 9px; font-size: 14.2px; line-height: 1.36; position: relative; animation: rise .2s ease-out; }
-.wa-bubble .t { float: right; font-size: 11px; color: #8696a0; margin: 6px 0 -3px 10px; }
-.wa-bubble b { font-weight: 600; }
-.wa-bubble.urgent { box-shadow: inset 3px 0 0 #f15c6d; }
-.wa-bubble.lead { box-shadow: inset 3px 0 0 #ffd279; }
-.wa-compose { display: flex; align-items: center; gap: 6px; padding: 6px 8px 26px; }
-.wa-input { flex: 1; background: #1f2c34; color: #8696a0; border-radius: 24px; padding: 11px 16px; font-size: 15px; }
-.wa-mic { width: 44px; height: 44px; border-radius: 50%; background: #00a884; display: grid; place-items: center; }
+.wa { background: #f4f5f7; color: #161617; }
+.wa .statusbar { background: #fff; color: #161617; }
+.wa .sys-icons { filter: invert(1); }
+.wa-head { display: flex; align-items: center; gap: 12px; padding: 6px 16px 12px; background: #fff; border-bottom: 1px solid #e6e7ea; }
+.wa-head .sk-word { font-weight: 700; letter-spacing: -0.045em; font-size: 19px; color: #1fb866; }
+.wa-head .who { flex: 1; line-height: 1.25; min-width: 0; text-align: right; }
+.wa-head .who b { display: block; font-size: 14px; font-weight: 600; }
+.wa-head .who span { font-size: 11.5px; color: #0f7a43; display: inline-flex; align-items: center; gap: 5px; }
+.wa-head .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #2ed47a; }
+.wa-msgs { flex: 1; overflow-y: auto; padding: 12px 12px 22px; display: flex; flex-direction: column; gap: 8px; scroll-behavior: smooth; }
+.wa-day { align-self: center; color: #80858d; font-size: 11.5px; font-weight: 500; margin: 2px 0 4px; }
+.wa-bubble { background: #fff; border: 1px solid #e6e7ea; border-radius: 12px; padding: 9px 11px 8px; font-size: 13.6px; line-height: 1.4; color: #3a3d42; position: relative; animation: rise .2s ease-out; }
+.wa-bubble .t { float: right; font-size: 10.5px; color: #80858d; margin: 2px 0 0 10px; }
+.wa-bubble b { font-weight: 600; color: #161617; }
+.wa-bubble.urgent { box-shadow: inset 3px 0 0 #e5484d; }
+.wa-bubble.lead { box-shadow: inset 3px 0 0 #f5b83d; }
 
 /* ── hidden demo controls ────────────────────────── */
 .ctl-toggle { position: fixed; right: 14px; bottom: 12px; border: 0; background: transparent; color: #b0b0b5; font-size: 14px; letter-spacing: 2px; padding: 6px; }
