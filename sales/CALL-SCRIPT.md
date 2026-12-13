@@ -114,8 +114,30 @@ Book it, send a calendar or WhatsApp reminder, update the tracker.
 3. Test it together with a message from their own phone, then turn the assistant on.
 4. Mark "trial" in the tracker with the start date.
 5. Day 10: check in on WhatsApp ("How's it going? Anything it got wrong?").
-6. Day 13: send the Razorpay subscription link, starting on day 15.
+6. Day 13: send the Razorpay subscription link, starting on day 15 (see "Sending a subscription" below).
 7. Ask happy shops for a one-line quote or a screenshot you can share.
+
+---
+
+## Sending a subscription (Razorpay)
+
+Plans already set up in Razorpay → Subscriptions → Plans:
+
+| Plan | Amount | Razorpay plan ID |
+|---|---|---|
+| Shopkeep Founding | ₹1,499 / month | `plan_UBdZh1aKIlploo` |
+| Shopkeep Starter | ₹1,999 / month | `plan_UBda9E2SOpz1A9` |
+| Shopkeep Growth | ₹3,999 / month | `plan_UBdaYgSn2fSkYh` |
+
+1. Razorpay dashboard → Subscriptions → **Create subscription**.
+2. Pick the shop's plan. Founding: set it to run 12 months (the price lock).
+3. Start date: the day after their 14-day trial ends.
+4. Add the owner's name, phone and email, and choose to send the link by SMS/email, or copy the link.
+5. WhatsApp them the link: "Here's your Shopkeep subscription. Approve it once in your UPI app and it renews monthly. First charge on [date]."
+6. They approve the UPI AutoPay mandate once; Razorpay charges every month after that.
+7. In the lead tracker, set "Paying from" and the plan.
+
+Plans can't be edited in Razorpay. To change a price, create a new plan; existing subscriptions keep theirs.
 
 ---
 
