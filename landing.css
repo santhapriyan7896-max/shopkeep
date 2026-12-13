@@ -146,6 +146,28 @@ h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.02em; margin: 0; }
 .plan .tag { position: absolute; top: -12px; left: 28px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
 .plan .note { color: var(--muted); font-size: 15px; margin: 0 0 22px; }
 .plan .btn { margin-top: auto; }
+.apply { max-width: 1180px; margin: 140px auto 0; padding: 0 24px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; }
+.apply h2 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; }
+.apply-copy .dim { font-size: 18px; margin-top: 16px; }
+.apply-points { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 10px; color: rgba(255, 255, 255, 0.86); }
+.apply-points li::before { content: "✓"; color: var(--accent); font-weight: 700; margin-right: 10px; }
+.apply-form { background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); border-radius: 28px; padding: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
+.apply-form label { display: grid; gap: 7px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.8); }
+.apply-form input, .apply-form select { height: 46px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: #121314; color: #fff; padding: 0 14px; font: inherit; font-size: 15px; outline: none; transition: border-color .15s; }
+.apply-form select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+.apply-form input::placeholder { color: rgba(255, 255, 255, 0.32); }
+.apply-form input:focus, .apply-form select:focus { border-color: var(--accent); }
+.apply-form .btn { grid-column: 1 / -1; margin-top: 6px; border: 0; cursor: pointer; font-family: inherit; }
+.apply-form .btn:disabled { opacity: .6; cursor: default; }
+.apply-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.form-msg { grid-column: 1 / -1; margin: 0; font-size: 14px; min-height: 0; }
+.form-msg:empty { display: none; }
+.form-msg.err { color: #ff8a80; }
+.form-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+.form-note a { text-decoration: underline; }
+.form-done { grid-column: 1 / -1; text-align: center; padding: 48px 12px; }
+.form-done b { display: block; font-size: 22px; color: var(--accent); margin-bottom: 8px; }
+.form-done p { color: var(--muted); margin: 0; }
 .plans-foot { color: var(--muted); font-size: 15px; text-align: center; margin: 22px 0 0; }
 .plan h4 { font-size: 22px; }
 .price { font-size: 44px; font-weight: 600; letter-spacing: -0.03em; margin: 8px 0 2px; }
@@ -191,6 +213,8 @@ details p { color: var(--muted); line-height: 1.6; margin: 14px 0 0; }
   .steps { grid-template-columns: 1fr; }
   .stats { flex-direction: column; align-items: flex-start; width: fit-content; }
   .plans { grid-template-columns: 1fr; gap: 26px; }
+  .apply { grid-template-columns: 1fr; gap: 32px; }
+  .apply-form { grid-template-columns: 1fr; padding: 22px; }
   .demo-frame { height: 720px; }
   .visual { min-height: 320px; padding: 24px; border-radius: 32px; }
 }

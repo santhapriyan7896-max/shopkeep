@@ -245,6 +245,25 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       await repo.setPassword(db, auth.id, passwordHash);
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(auth, passwordHash) });
     }
+    // Founding-spot application from the landing page (public, no account needed)
+    if (path === "/apply" && method === "POST") {
+      if (limited(req, "apply", 5)) throw fail(429, "Too many tries, wait a minute");
+      const b = await jsonBody(req, 10_000);
+      if (b.website) return send(res, 200, { ok: true }); // hidden field only bots fill in
+      const clean = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+      const shopName = clean(b.shop_name, 80);
+      const instagram = clean(b.instagram, 200).replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "").toLowerCase();
+      let whatsapp = String(b.whatsapp || "").replace(/\D/g, "");
+      if (whatsapp.length === 12 && whatsapp.startsWith("91")) whatsapp = whatsapp.slice(2);
+      if (whatsapp.length === 11 && whatsapp.startsWith("0")) whatsapp = whatsapp.slice(1);
+      if (!shopName) throw fail(400, "Enter your shop's name");
+      if (!/^[a-z0-9._]{1,30}$/.test(instagram)) throw fail(400, "Enter your shop's Instagram handle, like @yourshop");
+      if (!/^[6-9]\d{9}$/.test(whatsapp)) throw fail(400, "Enter a 10-digit WhatsApp number");
+      const dms = ["under 10", "10–50", "50–200", "200+"];
+      await repo.saveApplication(db, { shopName, instagram, whatsapp, sells: clean(b.sells, 120), dmsPerDay: dms.includes(b.dms_per_day) ? b.dms_per_day : "", city: clean(b.city, 60) });
+      log.log(`New founding-spot application: @${instagram}`);
+      return send(res, 200, { ok: true });
+    }
     if (path === "/auth/logout" && method === "POST") return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader("", 0) });
     if (path === "/config" && method === "GET")
       return send(res, 200, { signup_code_required: !!config.signupCode, instagram_available: ig.configured, ai: ai ? { provider: ai.provider, model: ai.model } : null });
@@ -272,6 +291,18 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       if (!target) throw fail(404, "No account with that email");
       const token = crypto.sign({ reset: target.id, pv: passwordStamp(target.password_hash) }, 24 * 3600);
       return send(res, 200, { url: `${publicUrl}/app/#reset=${token}`, email: target.email, expires_hours: 24 });
+    }
+
+    if (path.startsWith("/admin/applications")) {
+      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
+      if (path === "/admin/applications" && method === "GET") return send(res, 200, { applications: await repo.listApplications(db), statuses: repo.APPLICATION_STATUSES });
+      if ((m = path.match(/^\/admin\/applications\/([0-9a-f-]{36})$/)) && method === "POST") {
+        const b = await jsonBody(req);
+        if (!repo.APPLICATION_STATUSES.includes(b.status)) throw fail(400, "Unknown status");
+        const row = await repo.setApplicationStatus(db, m[1], b.status);
+        if (!row) throw fail(404, "Not found");
+        return send(res, 200, { application: row });
+      }
     }
 
     if (path === "/me" && method === "GET")

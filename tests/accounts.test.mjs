@@ -85,3 +85,33 @@ test("only admins can make reset links; a link works once", async () => {
   assert.equal((await owner.get("/api/v1/me")).status, 401, "old sessions are signed out");
   assert.equal((await client().post("/api/v1/auth/reset", { token, password: "another new one" })).status, 400, "the link only works once");
 });
+
+test("founding-spot form: validates, cleans up, updates repeats; only admins see it", async () => {
+  const visitor = client();
+  assert.equal((await visitor.post("/api/v1/apply", { shop_name: "", instagram: "x", whatsapp: "9876543210" })).status, 400);
+  assert.equal((await visitor.post("/api/v1/apply", { shop_name: "Kits", instagram: "bad handle!", whatsapp: "9876543210" })).status, 400);
+  assert.equal((await visitor.post("/api/v1/apply", { shop_name: "Kits", instagram: "@kits", whatsapp: "12345" })).status, 400);
+
+  const first = await visitor.post("/api/v1/apply", { shop_name: "Kits Corner", instagram: "https://www.instagram.com/Kits.Corner/?hl=en", whatsapp: "+91 98765-43210", sells: "Jerseys", dms_per_day: "10–50", city: "Coimbatore" });
+  assert.equal(first.status, 200);
+  assert.equal((await client().post("/api/v1/apply", { shop_name: "Kits Corner", instagram: "@kits.corner", whatsapp: "09876500000", dms_per_day: "lots" })).status, 200, "same shop again updates it");
+  assert.equal((await client().post("/api/v1/apply", { shop_name: "Bot", instagram: "bot", whatsapp: "9876543210", website: "http://spam" })).status, 200, "bots get a quiet ok");
+
+  const owner = client();
+  await owner.post("/api/v1/auth/signup", { email: "plain@shop.test", password: "plain password", shop_name: "Shop C" });
+  assert.equal((await owner.get("/api/v1/admin/applications")).status, 403);
+  assert.equal((await client().get("/api/v1/admin/applications")).status, 401);
+
+  const admin = client();
+  await admin.post("/api/v1/auth/login", { email: "admin@coge.test", password: "admin password" });
+  const list = (await admin.get("/api/v1/admin/applications")).data.applications;
+  assert.equal(list.length, 1, "one row per Instagram handle, and the bot was dropped");
+  assert.equal(list[0].instagram, "kits.corner");
+  assert.equal(list[0].whatsapp, "9876500000");
+  assert.equal(list[0].dms_per_day, "", "unknown choices are dropped");
+  assert.equal(list[0].status, "new");
+
+  assert.equal((await admin.post(`/api/v1/admin/applications/${list[0].id}`, { status: "sold" })).status, 400);
+  assert.equal((await owner.post(`/api/v1/admin/applications/${list[0].id}`, { status: "contacted" })).status, 403);
+  assert.equal((await admin.post(`/api/v1/admin/applications/${list[0].id}`, { status: "contacted" })).data.application.status, "contacted");
+});

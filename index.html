@@ -178,7 +178,7 @@
             <li>Everything in Starter</li>
             <li>Direct WhatsApp line to the team</li>
           </ul>
-          <a class="btn go" href="#contact">Claim a founding spot</a>
+          <a class="btn go" href="#apply">Claim a founding spot</a>
         </div>
         <div class="plan">
           <h4>Starter</h4>
@@ -212,6 +212,31 @@
     </section>
 
     <!-- FAQ -->
+    <section id="apply" class="apply reveal">
+      <div class="apply-copy">
+        <p class="kicker">Founding shops</p>
+        <h2>Apply for one of 10 founding spots</h2>
+        <p class="dim">₹1,499 a month, locked for a year, with a 14-day free trial and free setup. Tell us about your shop and we'll message you on WhatsApp.</p>
+        <ul class="apply-points">
+          <li>Takes 30 seconds</li>
+          <li>No payment now</li>
+          <li>We set it up with you</li>
+        </ul>
+      </div>
+      <form id="applyform" class="apply-form" novalidate>
+        <label>Shop name<input name="shop_name" required maxlength="80" autocomplete="organization" placeholder="Your shop's name"></label>
+        <label>Instagram handle<input name="instagram" required maxlength="200" autocapitalize="off" spellcheck="false" placeholder="@yourshop"></label>
+        <label>WhatsApp number<input name="whatsapp" required inputmode="tel" autocomplete="tel" placeholder="10-digit number"></label>
+        <label>What do you sell?<input name="sells" maxlength="120" placeholder="Jerseys, sneakers, sarees…"></label>
+        <label>DMs a day<select name="dms_per_day"><option value="">Choose</option><option>under 10</option><option>10–50</option><option>50–200</option><option>200+</option></select></label>
+        <label>City<input name="city" maxlength="60" autocomplete="address-level2" placeholder="Optional"></label>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn go lg">Apply for a founding spot</button>
+        <p class="form-msg" role="status" aria-live="polite"></p>
+        <p class="form-note">We only use this to contact you about Shopkeep. <a href="/privacy.html">Privacy policy</a></p>
+      </form>
+    </section>
+
     <section id="faq" class="faq reveal">
       <h2>Questions</h2>
       <details><summary>Does it pretend to be a person?</summary><p>No. It talks like your staff, but if anyone asks, it says it's your shop's assistant and that your team can take over.</p></details>
@@ -256,6 +281,27 @@
     } else {
       document.querySelectorAll("[data-whatsapp]").forEach((a) => (a.textContent = "Book a demo"));
     }
+    // founding-spot application
+    const form = document.getElementById("applyform");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = form.querySelector(".form-msg");
+      const btn = form.querySelector("button");
+      msg.className = "form-msg";
+      btn.disabled = true;
+      btn.textContent = "Sending…";
+      try {
+        const r = await fetch("/api/v1/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(out.error || "Something went wrong. Try again, or message us on WhatsApp.");
+        form.innerHTML = '<div class="form-done"><b>Thanks, we got it ✓</b><p>We\'ll message you on WhatsApp soon to set up a quick demo.</p></div>';
+      } catch (err) {
+        msg.textContent = err.message === "Failed to fetch" ? "Couldn't send. Check your connection and try again." : err.message;
+        msg.classList.add("err");
+        btn.disabled = false;
+        btn.textContent = "Apply for a founding spot";
+      }
+    });
     // fade sections in as they scroll into view
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.12 });
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));

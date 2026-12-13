@@ -242,3 +242,4 @@ dialog::backdrop { background: rgba(20, 20, 22, .35); }
 .dlg.import textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 #preview .ok { color: var(--green-ink); font-weight: 500; margin: 10px 0 0; }
 #preview .problems { margin: 8px 0 0; padding-left: 18px; color: var(--amber-ink); }
+.scroll-x { overflow-x: auto; }

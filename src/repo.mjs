@@ -262,3 +262,17 @@ export async function stats(db, shopId) {
     [shopId],
   );
 }
+
+// ── founding-spot applications (landing page) ─────────────────
+export const APPLICATION_STATUSES = ["new", "contacted", "demo", "trial", "paying", "not a fit"];
+export const saveApplication = (db, a) =>
+  db.one(
+    `insert into applications (shop_name, instagram, whatsapp, sells, dms_per_day, city) values ($1,$2,$3,$4,$5,$6)
+     on conflict (instagram) do update set shop_name = excluded.shop_name, whatsapp = excluded.whatsapp, sells = excluded.sells,
+       dms_per_day = excluded.dms_per_day, city = excluded.city, updated_at = now()
+     returning id`,
+    [a.shopName, a.instagram, a.whatsapp, a.sells, a.dmsPerDay, a.city],
+  );
+export const listApplications = (db) => db.query("select * from applications order by created_at desc limit 500");
+export const setApplicationStatus = (db, id, status) =>
+  db.one("update applications set status = $2, updated_at = now() where id = $1 returning *", [id, status]);

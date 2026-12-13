@@ -518,7 +518,7 @@ const server = http.createServer(async (req, res) => {
     const rel = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
     const file = path.normalize(path.join(here, rel));
     const ext = path.extname(file).toLowerCase();
-    if (!file.startsWith(here + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests)\//.test(rel) || !TYPES[ext]) {
+    if (!file.startsWith(here + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales)\//.test(rel) || !TYPES[ext]) {
       res.writeHead(404);
       return res.end("Not found");
     }

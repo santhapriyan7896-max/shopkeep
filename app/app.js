@@ -747,6 +747,10 @@ async function settings() {
           <button class="btn primary">Make link</button>
         </form>
         <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div>
+      </section>
+      <section class="card"><div class="pad"><h2>Admin: founding-spot applications</h2>
+        <p class="muted small" style="margin:4px 0 0">From the form on the website. Message them on WhatsApp and keep the status up to date.</p></div>
+        <div id="applications"><p class="empty">Loading…</p></div>
       </section>` : ""}
     </div>`;
 
@@ -814,11 +818,46 @@ async function settings() {
       $("input", box).value = url;
       $("button", box).onclick = () => navigator.clipboard.writeText(url).then(() => toast(`Link for ${email} copied`));
     });
+  if ($("#applications")) loadApplications();
   $("#rzpform").onsubmit = guard(async (e) => {
     e.preventDefault();
     await api("/payments/razorpay", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });
     toast("Razorpay connected");
     render();
+  });
+}
+
+async function loadApplications() {
+  const box = $("#applications");
+  let data;
+  try {
+    data = await api("/admin/applications");
+  } catch (err) {
+    box.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
+    return;
+  }
+  const { applications: list, statuses } = data;
+  if (!list.length) {
+    box.innerHTML = `<p class="empty">No applications yet.</p>`;
+    return;
+  }
+  const hello = (a) => encodeURIComponent(`Hi, this is CoGe from Shopkeep. Thanks for applying for a founding spot for ${a.shop_name}! When's a good time for a quick 15-minute demo?`);
+  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Contact</th><th>Sells</th><th>DMs a day</th><th>Applied</th><th>Status</th></tr></thead><tbody>
+    ${list.map((a) => `<tr>
+      <td><b>${esc(a.shop_name)}</b>${a.city ? `<div class="muted small">${esc(a.city)}</div>` : ""}</td>
+      <td><a href="https://instagram.com/${encodeURIComponent(a.instagram)}" target="_blank" rel="noopener">@${esc(a.instagram)}</a>
+        <div class="small"><a href="https://wa.me/91${esc(a.whatsapp)}?text=${hello(a)}" target="_blank" rel="noopener">WhatsApp ${esc(a.whatsapp)}</a></div></td>
+      <td>${esc(a.sells) || `<span class="muted">–</span>`}</td>
+      <td>${esc(a.dms_per_day) || `<span class="muted">–</span>`}</td>
+      <td class="muted small">${when(a.created_at)}</td>
+      <td><select data-app="${a.id}">${statuses.map((st) => `<option${st === a.status ? " selected" : ""}>${st}</option>`).join("")}</select></td>
+    </tr>`).join("")}
+  </tbody></table></div>`;
+  box.querySelectorAll("select[data-app]").forEach((sel) => {
+    sel.onchange = guard(async () => {
+      await api(`/admin/applications/${sel.dataset.app}`, { method: "POST", body: { status: sel.value } });
+      toast(`Marked ${sel.value}`);
+    });
   });
 }
 
