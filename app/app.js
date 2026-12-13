@@ -181,9 +181,19 @@ function route() {
   $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.view === state.route));
   render();
 }
+// A thin bar at the top shows a click registered while the next screen loads.
+let loadingTimer = null;
 const render = guard(async () => {
-  await SCREENS[state.route]();
-  refreshBadges();
+  clearTimeout(loadingTimer);
+  loadingTimer = setTimeout(() => document.body.classList.add("loading"), 120);
+  state.freshStats = null;
+  try {
+    await SCREENS[state.route]();
+  } finally {
+    clearTimeout(loadingTimer);
+    document.body.classList.remove("loading");
+  }
+  refreshBadges(state.freshStats);
 });
 
 // ── live updates ─────────────────────────────────────────────
@@ -209,8 +219,8 @@ function connectLive() {
     }, 250);
   };
 }
-async function refreshBadges() {
-  const s = await api("/stats").catch(() => null);
+async function refreshBadges(known) {
+  const s = known || (await api("/stats").catch(() => null));
   if (!s) return;
   const set = (id, n) => {
     const el = $(id);
@@ -225,6 +235,7 @@ async function refreshBadges() {
 // ── Home ──────────────────────────────────────────────────────
 async function home() {
   const [stats, { alerts }, { products }] = await Promise.all([api("/stats"), api("/alerts"), api("/products")]);
+  state.freshStats = stats;
   const s = state.me.shop;
   const d = setupDone(s, products.length);
   const steps = [

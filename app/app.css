@@ -289,3 +289,7 @@ dialog::backdrop { background: rgba(20, 20, 22, .35); }
 }
 .wz-foot .grow { flex: 1; }
 .form-grid label.wz-check { display: flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+/* loading bar while a screen fetches */
+body::before { content: ""; position: fixed; top: 0; left: 0; height: 2px; width: 0; background: var(--green); z-index: 1000; opacity: 0; transition: opacity .2s; }
+body.loading::before { opacity: 1; animation: loadbar 1.6s ease-out forwards; }
+@keyframes loadbar { from { width: 0; } to { width: 85%; } }

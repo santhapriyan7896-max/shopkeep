@@ -44,6 +44,21 @@ export function defaultSettings() {
 
 export const shopForUser = (db, userId) =>
   db.one("select s.*, m.role from shops s join shop_members m on m.shop_id = s.id where m.user_id = $1 order by s.created_at limit 1", [userId]);
+// Everything a signed-in request needs, in one round trip: the user, their password
+// hash (to check the session is still valid) and their first shop.
+export async function sessionFor(db, userId) {
+  const row = await db.one(
+    `select u.id as u_id, u.email as u_email, u.name as u_name, u.created_at as u_created_at, u.password_hash as u_password_hash, s.*, m.role
+       from users u
+       left join lateral (select sm.shop_id, sm.role from shop_members sm join shops s2 on s2.id = sm.shop_id where sm.user_id = u.id order by s2.created_at limit 1) m on true
+       left join shops s on s.id = m.shop_id
+      where u.id = $1`,
+    [userId],
+  );
+  if (!row) return null;
+  const { u_id, u_email, u_name, u_created_at, u_password_hash, ...shop } = row;
+  return { user: { id: u_id, email: u_email, name: u_name, created_at: u_created_at }, passwordHash: u_password_hash, shop: shop.id ? shop : null };
+}
 export const getShop = (db, id) => db.one("select * from shops where id = $1", [id]);
 
 export async function updateShop(db, id, { name, settings, botEnabled, orderPrefix }) {

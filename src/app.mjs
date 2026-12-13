@@ -90,22 +90,16 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   async function session(req) {
     const data = crypto.verify(readCookie(req));
     if (!data || !data.uid) return null;
-    if (data.pv) {
-      const auth = await repo.getUserAuth(db, data.uid);
-      if (!auth || passwordStamp(auth.password_hash) !== data.pv) return null;
-    }
-    const user = await repo.getUser(db, data.uid);
-    if (!user) return null;
-    const shop = await repo.shopForUser(db, user.id);
-    return shop ? { user, shop } : null;
+    const s = await repo.sessionFor(db, data.uid);
+    if (!s || (data.pv && passwordStamp(s.passwordHash) !== data.pv)) return null;
+    return s.shop ? { user: s.user, shop: s.shop } : null;
   }
 
   // A webhook secret made for each shop, so owners copy it into Razorpay instead of inventing one.
   const webhookSecretFor = (shopId) => "sk_" + createHmac("sha256", String(config.appSecret)).update(`razorpay-webhook:${shopId}`).digest("base64url").slice(0, 24);
 
   async function shopView(shop) {
-    const acct = await repo.getInstagram(db, shop.id);
-    const pay = await repo.getPaymentAccount(db, shop.id);
+    const [acct, pay] = await Promise.all([repo.getInstagram(db, shop.id), repo.getPaymentAccount(db, shop.id)]);
     return {
       id: shop.id,
       name: shop.name,
@@ -334,7 +328,10 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       return send(res, 200, { shop: await shopView(updated) });
     }
 
-    if (path === "/stats" && method === "GET") return send(res, 200, { ...(await repo.stats(db, sid)), usage: await repo.usage(db, shop) });
+    if (path === "/stats" && method === "GET") {
+      const [st, usage] = await Promise.all([repo.stats(db, sid), repo.usage(db, shop)]);
+      return send(res, 200, { ...st, usage });
+    }
 
     // products
     if (path === "/products" && method === "GET") return send(res, 200, { products: await repo.listProducts(db, sid) });
