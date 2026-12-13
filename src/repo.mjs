@@ -9,13 +9,25 @@ export const getUser = (db, id) => db.one("select id, email, name, created_at fr
 export const getUserAuth = (db, id) => db.one("select id, email, password_hash from users where id = $1", [id]);
 export const setPassword = (db, id, passwordHash) => db.query("update users set password_hash = $2 where id = $1", [id, passwordHash]);
 
-export async function createAccount(db, { email, passwordHash, name, shopName }) {
+// With inviteHash, the invite is claimed in the same transaction: if it was already
+// used or has expired, nothing is created.
+export async function createAccount(db, { email, passwordHash, name, shopName, inviteHash }) {
   return db.tx(async (t) => {
+    let invite = null;
+    if (inviteHash) {
+      invite = await t.one("update invites set used_at = now() where token_hash = $1 and used_at is null and expires_at > now() returning *", [inviteHash]);
+      if (!invite) throw Object.assign(new Error("This invite link has already been used or has expired. Ask Shopkeep for a new one."), { status: 410 });
+    }
     const user = await t.one("insert into users (email, password_hash, name) values ($1, $2, $3) returning id, email, name", [String(email).trim().toLowerCase(), passwordHash, name || ""]);
     const prefix = (shopName.replace(/[^a-z0-9]/gi, "").slice(0, 4) || "SK").toUpperCase();
     const shop = await t.one("insert into shops (name, order_prefix, settings) values ($1, $2, $3::text::jsonb) returning *", [shopName, prefix, J(defaultSettings())]);
     await t.query("insert into shop_members (shop_id, user_id, role) values ($1, $2, 'owner')", [shop.id, user.id]);
-    return { user, shop };
+    if (invite) {
+      await t.query("update invites set used_by = $2 where id = $1", [invite.id, user.id]);
+      if (invite.plan) await t.query("update shops set plan = $2 where id = $1", [shop.id, invite.plan]);
+      if (invite.application_id) await t.query("update applications set status = 'trial', updated_at = now() where id = $1 and status in ('new','contacted','demo')", [invite.application_id]);
+    }
+    return { user, shop, invite };
   });
 }
 
@@ -291,6 +303,23 @@ export const saveApplication = (db, a) =>
 export const listApplications = (db) => db.query("select * from applications order by created_at desc limit 500");
 export const setApplicationStatus = (db, id, status) =>
   db.one("update applications set status = $2, updated_at = now() where id = $1 returning *", [id, status]);
+
+// ── invite links ──────────────────────────────────────────────
+export const createInvite = (db, { tokenHash, tokenEnc, shopName, plan, applicationId, createdBy, days = 14 }) =>
+  db.one(
+    `insert into invites (token_hash, token_enc, shop_name, plan, application_id, created_by, expires_at)
+     values ($1, $2, $3, $4, $5, $6, now() + ($7::int * interval '1 day')) returning *`,
+    [tokenHash, tokenEnc, shopName || "", plan || null, applicationId || null, createdBy || null, days],
+  );
+export const findInvite = (db, tokenHash) => db.one("select * from invites where token_hash = $1", [tokenHash]);
+export const listInvites = (db) =>
+  db.query(
+    `select i.*, u.email as used_by_email, a.instagram as application_instagram, a.whatsapp as application_whatsapp
+       from invites i left join users u on u.id = i.used_by left join applications a on a.id = i.application_id
+      order by i.created_at desc limit 100`,
+  );
+export const revokeInvite = (db, id) => db.one("update invites set expires_at = now() where id = $1 and used_at is null returning *", [id]);
+export const getApplication = (db, id) => db.one("select * from applications where id = $1", [id]);
 
 // ── plans and monthly usage ───────────────────────────────────
 // A "conversation" is one customer chatting within 24 hours: a customer message

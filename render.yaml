@@ -27,7 +27,7 @@ services:
         sync: false
       - key: IG_VERIFY_TOKEN # any long random text; paste the same in Meta's webhook settings
         generateValue: true
-      - key: SIGNUP_CODE # invite code needed to create a shop account; leave empty to allow anyone
+      - key: SIGNUP_CODE # optional shared invite code; one-time invite links (Settings → Admin) work without it. Empty = anyone can sign up
         sync: false
       - key: CHAT_LIMIT_PER_MIN
         value: "15"

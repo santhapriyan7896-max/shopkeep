@@ -8,14 +8,14 @@ import http from "node:http";
 import { openDb } from "../src/db.mjs";
 import { createApp } from "../src/app.mjs";
 
-let server, base, db, app;
+let server, base, db, app, config;
 before(async () => {
   db = await openDb();
   app = createApp({
     db,
     ai: null,
     log: { error() {}, warn() {}, log() {} },
-    config: { appSecret: "a".repeat(40), publicUrl: "https://shop.test", adminEmails: "Admin@coge.test", jobs: false },
+    config: (config = { appSecret: "a".repeat(40), publicUrl: "https://shop.test", adminEmails: "Admin@coge.test", jobs: false }),
   });
   server = http.createServer(async (req, res) => {
     if (!(await app.handle(req, res, new URL(req.url, "http://x")))) {
@@ -42,7 +42,7 @@ function client() {
     if (set) cookie = set.split(";")[0];
     return { status: r.status, data: await r.json().catch(() => null) };
   };
-  return { get: (p) => call("GET", p), post: (p, b = {}) => call("POST", p, b) };
+  return { get: (p) => call("GET", p), post: (p, b = {}) => call("POST", p, b), del: (p) => call("DELETE", p, {}) };
 }
 
 test("change password: needs the current one, signs out other devices", async () => {
@@ -171,4 +171,70 @@ test("monthly conversations: one per customer per 24 hours; plans, admin and ale
   assert.equal(all.length, 2);
   assert.match(all[0].title, /reached this month's 1,000/);
   assert.equal((await owner.get("/api/v1/stats")).data.usage.used, 1000);
+});
+
+test("invite links: work once without the invite code, set the plan, expire and can be cancelled", async () => {
+  config.signupCode = "shared-secret";
+  try {
+    const admin = client();
+    await admin.post("/api/v1/auth/login", { email: "admin@coge.test", password: "admin password" });
+    const stranger = client();
+    assert.equal((await stranger.post("/api/v1/admin/invites", { shop_name: "X" })).status, 401);
+    const owner = client();
+    await owner.post("/api/v1/auth/login", { email: "plain@shop.test", password: "plain password" });
+    assert.equal((await owner.post("/api/v1/admin/invites", { shop_name: "X" })).status, 403, "only admins make invites");
+    assert.equal((await admin.post("/api/v1/admin/invites", { plan: "platinum" })).status, 400);
+
+    // without an invite, the shared code is still needed
+    assert.equal((await client().post("/api/v1/auth/signup", { email: "nocode@shop.test", password: "long password", shop_name: "No Code" })).status, 403);
+
+    // from an application: shop name filled in, application moves along
+    const app = (await admin.get("/api/v1/admin/applications")).data.applications[0];
+    const made = await admin.post("/api/v1/admin/invites", { application_id: app.id, plan: "founding" });
+    assert.equal(made.status, 200);
+    const inv = made.data.invite;
+    assert.equal(inv.shop_name, "Kits Corner");
+    assert.equal(inv.application.whatsapp, "9876500000");
+    const token = inv.url.match(/#join=([\w-]+)$/)[1];
+    assert.ok(inv.url.startsWith("https://shop.test/app/#join="));
+    assert.equal((await client().get(`/api/v1/invites/${token}`)).data.shop_name, "Kits Corner");
+    assert.equal((await client().get("/api/v1/invites/not-a-real-token-at-all-xx")).status, 404);
+
+    const shop = client();
+    const joined = await shop.post("/api/v1/auth/signup", { email: "kits@shop.test", password: "long password", shop_name: "Kits Corner", invite: token });
+    assert.equal(joined.status, 200, "an invite replaces the shared code");
+    const me = (await shop.get("/api/v1/stats")).data;
+    assert.equal(me.usage.plan, "founding", "the shop starts on the invite's plan");
+    assert.equal((await admin.get("/api/v1/admin/applications")).data.applications.find((a) => a.id === app.id).status, "trial");
+
+    // used once: the link stops working, even with a different email
+    assert.equal((await client().get(`/api/v1/invites/${token}`)).status, 410);
+    const again = await client().post("/api/v1/auth/signup", { email: "other@shop.test", password: "long password", shop_name: "Other", invite: token });
+    assert.equal(again.status, 410);
+    assert.equal((await client().post("/api/v1/auth/login", { email: "other@shop.test", password: "long password" })).status, 401, "no account was made");
+    const used = (await admin.get("/api/v1/admin/invites")).data.invites.find((i) => i.id === inv.id);
+    assert.equal(used.status, "used");
+    assert.equal(used.used_by_email, "kits@shop.test");
+    assert.equal(used.url, null, "used links aren't shown again");
+
+    // an email that's taken doesn't burn the invite
+    const spare = (await admin.post("/api/v1/admin/invites", { shop_name: "Spare" })).data.invite;
+    const spareToken = spare.url.split("#join=")[1];
+    assert.equal(spare.plan, null);
+    assert.equal((await client().post("/api/v1/auth/signup", { email: "kits@shop.test", password: "long password", shop_name: "Spare", invite: spareToken })).status, 409);
+    assert.equal((await client().get(`/api/v1/invites/${spareToken}`)).status, 200);
+
+    // cancelled
+    assert.equal((await admin.del(`/api/v1/admin/invites/${spare.id}`)).status, 200);
+    assert.equal((await client().get(`/api/v1/invites/${spareToken}`)).status, 410);
+    assert.equal((await client().post("/api/v1/auth/signup", { email: "spare@shop.test", password: "long password", shop_name: "Spare", invite: spareToken })).status, 410);
+
+    // expired
+    const old = (await admin.post("/api/v1/admin/invites", { shop_name: "Old" })).data.invite;
+    await db.query("update invites set expires_at = now() - interval '1 minute' where id = $1", [old.id]);
+    assert.equal((await client().post("/api/v1/auth/signup", { email: "old@shop.test", password: "long password", shop_name: "Old", invite: old.url.split("#join=")[1] })).status, 410);
+    assert.equal((await admin.get("/api/v1/admin/invites")).data.invites.find((i) => i.id === old.id).status, "expired");
+  } finally {
+    delete config.signupCode;
+  }
 });

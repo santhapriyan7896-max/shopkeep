@@ -24,7 +24,7 @@ Under **Environment**, besides `DATABASE_URL`:
 |---|---|
 | `APP_SECRET` | A long random string (Render's "Generate" button). **Never change it** once shops are connected: it encrypts their Instagram tokens and Razorpay keys. |
 | `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | The AI that writes replies |
-| `SIGNUP_CODE` | An invite code you give to shops, so strangers can't create accounts and spend your AI credits |
+| `SIGNUP_CODE` | A shared invite code, so strangers can't create accounts and spend your AI credits. Better: send each shop a one-time invite link (Settings → Admin: invite links), which works without this code |
 | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` | From step 3. `IG_VERIFY_TOKEN` is any long random text (Render generates it) |
 
 `PUBLIC_URL` is filled in automatically on Render. Set it yourself if you use a custom domain (e.g. `https://app.shopkeep.in`).

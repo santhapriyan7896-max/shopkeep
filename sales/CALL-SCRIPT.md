@@ -109,9 +109,9 @@ Book it, send a calendar or WhatsApp reminder, update the tracker.
 
 ## 7. After they say yes
 
-1. Create their account and import their products from a sheet (Products → Import).
-2. Connect their Instagram (Settings → Connect Instagram) and their Razorpay (or UPI ID).
-3. Test it together with a message from their own phone, then turn the assistant on.
+1. Send their invite link: Shopkeep app → Settings → **Admin: founding-spot applications** → **Invite** on their row (or **Admin: invite links** → Make invite link). Then **Send on WhatsApp**. The link works once, for 14 days, and starts them on the Founding plan.
+2. On a call, go through the setup with them: it opens right after sign-up (Instagram → products → shop questions → UPI ID → go live). Import products from a sheet if they have one.
+3. Test it together with a message from their own phone, then turn the assistant on (last setup step).
 4. Mark "trial" in the tracker with the start date.
 5. Day 10: check in on WhatsApp ("How's it going? Anything it got wrong?").
 6. Day 13: send the Razorpay subscription link, starting on day 15 (see "Sending a subscription" below).

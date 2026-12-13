@@ -11,7 +11,7 @@
 //   /webhooks/razorpay/<shopId>    Razorpay webhook (per shop, own secret)
 
 import { EventEmitter } from "node:events";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { makeCrypto, hashPassword, checkPassword, hmacMatches } from "./crypto.mjs";
 import { makeInstagram, parseWebhook } from "./instagram.mjs";
 import { makeRazorpay } from "./razorpay.mjs";
@@ -96,6 +96,9 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   }
 
   // A webhook secret made for each shop, so owners copy it into Razorpay instead of inventing one.
+  const tokenHash = (token) => createHash("sha256").update(token).digest("hex");
+  const inviteUrl = (token) => `${publicUrl}/app/#join=${token}`;
+
   const webhookSecretFor = (shopId) => "sk_" + createHmac("sha256", String(config.appSecret)).update(`razorpay-webhook:${shopId}`).digest("base64url").slice(0, 24);
 
   async function shopView(shop) {
@@ -204,6 +207,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   // ── owner API ───────────────────────────────────────────────
   async function api(req, res, url) {
     const path = url.pathname.slice("/api/v1".length);
+    let m0;
     const method = req.method;
     if (method !== "GET" && !String(req.headers["content-type"] || "").startsWith("application/json"))
       throw fail(415, "Send JSON"); // also blocks cross-site form posts
@@ -212,7 +216,9 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     if (path === "/auth/signup" && method === "POST") {
       if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
       const b = await jsonBody(req);
-      if (config.signupCode && b.signup_code !== config.signupCode) throw fail(403, "Invite code is wrong");
+      // An invite link replaces the shared invite code.
+      const inviteHash = b.invite ? tokenHash(String(b.invite)) : null;
+      if (!inviteHash && config.signupCode && b.signup_code !== config.signupCode) throw fail(403, "Invite code is wrong");
       const email = String(b.email || "").trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw fail(400, "Enter a valid email");
       if (String(b.password || "").length < 8) throw fail(400, "Password needs at least 8 characters");
@@ -220,7 +226,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       if (!shopName) throw fail(400, "Enter your shop's name");
       if (await repo.findUserByEmail(db, email)) throw fail(409, "An account with this email already exists");
       const passwordHash = await hashPassword(b.password);
-      const { user } = await repo.createAccount(db, { email, passwordHash, name: String(b.name || "").slice(0, 80), shopName });
+      const { user, invite } = await repo.createAccount(db, { email, passwordHash, name: String(b.name || "").slice(0, 80), shopName, inviteHash });
+      if (invite) log.log(`Invite used: ${shopName}${invite.plan ? ` (${invite.plan})` : ""}`);
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, passwordHash) });
     }
     if (path === "/auth/login" && method === "POST") {
@@ -260,6 +267,15 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       await repo.saveApplication(db, { shopName, instagram, whatsapp, sells: clean(b.sells, 120), dmsPerDay: dms.includes(b.dms_per_day) ? b.dms_per_day : "", city: clean(b.city, 60) });
       log.log(`New founding-spot application: @${instagram}`);
       return send(res, 200, { ok: true });
+    }
+    // What the sign-up form shows for an invite link (shop name), or why it can't be used.
+    if ((m0 = path.match(/^\/invites\/([\w-]{20,80})$/)) && method === "GET") {
+      if (limited(req, "invite", 30)) throw fail(429, "Too many attempts, wait a minute");
+      const inv = await repo.findInvite(db, tokenHash(m0[1]));
+      if (!inv) throw fail(404, "This invite link isn't valid. Check you copied all of it, or ask Shopkeep for a new one.");
+      if (inv.used_at) throw fail(410, "This invite link has already been used. Sign in instead, or ask Shopkeep for a new one.");
+      if (new Date(inv.expires_at) <= new Date()) throw fail(410, "This invite link has expired. Ask Shopkeep for a new one.");
+      return send(res, 200, { shop_name: inv.shop_name, plan: inv.plan });
     }
     if (path === "/auth/logout" && method === "POST") return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader("", 0) });
     if (path === "/config" && method === "GET")
@@ -302,6 +318,33 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         if (!row) throw fail(404, "Not found");
         emit(m[1], "settings");
         return send(res, 200, { shop: row });
+      }
+    }
+    if (path.startsWith("/admin/invites")) {
+      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
+      const view = (i) => ({
+        id: i.id, shop_name: i.shop_name, plan: i.plan, created_at: i.created_at, expires_at: i.expires_at, used_at: i.used_at, used_by_email: i.used_by_email || null,
+        application: i.application_id ? { id: i.application_id, instagram: i.application_instagram, whatsapp: i.application_whatsapp } : null,
+        status: i.used_at ? "used" : new Date(i.expires_at) <= new Date() ? "expired" : "open",
+        url: !i.used_at && new Date(i.expires_at) > new Date() ? inviteUrl(crypto.decrypt(i.token_enc)) : null,
+      });
+      if (path === "/admin/invites" && method === "GET")
+        return send(res, 200, { invites: (await repo.listInvites(db)).map(view), plans: Object.entries(repo.PLANS).map(([id, p]) => ({ id, ...p })) });
+      if (path === "/admin/invites" && method === "POST") {
+        const b = await jsonBody(req);
+        const plan = b.plan ? String(b.plan) : null;
+        if (plan && !repo.PLANS[plan]) throw fail(400, "Unknown plan");
+        const app = b.application_id && /^[0-9a-f-]{36}$/.test(b.application_id) ? await repo.getApplication(db, b.application_id) : null;
+        if (b.application_id && !app) throw fail(404, "Application not found");
+        const shopName = String(b.shop_name || (app && app.shop_name) || "").trim().slice(0, 80);
+        const token = randomBytes(18).toString("base64url");
+        const row = await repo.createInvite(db, { tokenHash: tokenHash(token), tokenEnc: crypto.encrypt(token), shopName, plan, applicationId: app && app.id, createdBy: user.id });
+        if (app && ["new", "contacted"].includes(app.status)) await repo.setApplicationStatus(db, app.id, "demo");
+        return send(res, 200, { invite: { ...view(row), application: app ? { id: app.id, instagram: app.instagram, whatsapp: app.whatsapp } : null } });
+      }
+      if ((m = path.match(/^\/admin\/invites\/([0-9a-f-]{36})$/)) && method === "DELETE") {
+        if (!(await repo.revokeInvite(db, m[1]))) throw fail(404, "Not found, or already used");
+        return send(res, 200, { ok: true });
       }
     }
     if (path.startsWith("/admin/applications")) {

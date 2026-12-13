@@ -83,7 +83,7 @@ function setAuthMode(isSignup) {
   $("#auth-submit").textContent = isSignup ? "Create account" : "Sign in";
   $("#auth-switch-text").textContent = isSignup ? "Already have an account?" : "New to Shopkeep?";
   $("#auth-switch").textContent = isSignup ? "Sign in" : "Create an account";
-  $$("[data-signup]").forEach((el) => (el.hidden = !isSignup || (el.hasAttribute("data-code") && !(state.config && state.config.signup_code_required))));
+  $$("[data-signup]").forEach((el) => (el.hidden = !isSignup || (el.hasAttribute("data-code") && (state.invite || !(state.config && state.config.signup_code_required)))));
   $("#auth-form [name=password]").autocomplete = isSignup ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
   $("#forgot-wrap").hidden = isSignup;
@@ -121,6 +121,24 @@ function showReset(token) {
     }
   };
 }
+// Invite link from Shopkeep: the sign-up form without the invite-code box.
+async function showInvite(token) {
+  state.config = await fetch("/api/v1/config").then((r) => r.json()).catch(() => ({}));
+  $("#shell").hidden = true;
+  $("#auth").hidden = false;
+  const r = await fetch(`/api/v1/invites/${encodeURIComponent(token)}`);
+  const d = await r.json().catch(() => ({}));
+  history.replaceState(null, "", "/app/");
+  if (!r.ok) {
+    setAuthMode(false);
+    $("#auth-error").textContent = d.error || "This invite link isn't valid";
+    return;
+  }
+  state.invite = token;
+  setAuthMode(true);
+  $("#auth-title").textContent = "You're invited to Shopkeep";
+  if (d.shop_name) $("#auth-form [name=shop_name]").value = d.shop_name;
+}
 $("#auth-switch").onclick = (e) => {
   e.preventDefault();
   setAuthMode(!signup);
@@ -130,8 +148,12 @@ $("#auth-form").onsubmit = async (e) => {
   const f = Object.fromEntries(new FormData(e.target));
   $("#auth-submit").disabled = true;
   try {
+    if (signup && state.invite) f.invite = state.invite;
     await api(signup ? "/auth/signup" : "/auth/login", { method: "POST", body: f });
-    if (signup) history.replaceState(null, "", "#setup");
+    if (signup) {
+      state.invite = null;
+      history.replaceState(null, "", "#setup");
+    }
     e.target.reset();
     await start();
   } catch (err) {
@@ -151,6 +173,8 @@ $("#logout").onclick = guard(async () => {
 async function start() {
   const reset = location.hash.match(/^#reset=([\w.-]+)$/);
   if (reset) return showReset(reset[1]);
+  const join = location.hash.match(/^#join=([\w-]+)$/);
+  if (join) return showInvite(join[1]);
   state.config = await fetch("/api/v1/config").then((r) => r.json()).catch(() => ({}));
   try {
     state.me = await api("/me");
@@ -172,7 +196,11 @@ function paintShell() {
   b.className = s.bot_enabled ? "on" : "";
 }
 
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => {
+  const join = location.hash.match(/^#join=([\w-]+)$/);
+  if (join) return showInvite(join[1]);
+  route();
+});
 function route() {
   if (!state.me) return;
   const [name, param] = (location.hash.slice(1) || "home").split(/[/?]/);
@@ -766,6 +794,16 @@ async function settings() {
         </form>
         <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div>
       </section>
+      <section class="card" id="invites-card"><div class="pad"><h2>Admin: invite links</h2>
+        <p class="muted small" style="margin:4px 0 0">Each link creates one shop account, then stops working. Unused links expire after 14 days. The shop starts on the plan you pick.</p>
+        <form id="inviteform" class="row wrap" style="margin-top:10px">
+          <input name="shop_name" class="grow" placeholder="Shop name (optional, fills in their form)">
+          <select name="plan" id="inviteplan"><option value="founding">Founding</option></select>
+          <button class="btn primary">Make invite link</button>
+        </form>
+        <div id="invitenew" hidden></div></div>
+        <div id="invites"><p class="empty">Loading…</p></div>
+      </section>
       <section class="card"><div class="pad"><h2>Admin: shops, plans and usage</h2>
         <p class="muted small" style="margin:4px 0 0">Set each shop's plan once they pay. Conversations are counted for this month (India time). Shops get an alert at 80% and 100%.</p></div>
         <div id="adminshops"><p class="empty">Loading…</p></div>
@@ -836,6 +874,16 @@ async function settings() {
       $("button", box).onclick = () => navigator.clipboard.writeText(url).then(() => toast(`Link for ${email} copied`));
     });
   if ($("#applications")) loadApplications();
+  if ($("#invites")) {
+    loadInvites();
+    $("#inviteform").onsubmit = guard(async (e) => {
+      e.preventDefault();
+      const { invite } = await api("/admin/invites", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+      e.target.reset();
+      showNewInvite(invite);
+      loadInvites();
+    });
+  }
   if ($("#adminshops")) loadAdminShops();
 }
 
@@ -891,7 +939,7 @@ async function loadApplications() {
     return;
   }
   const hello = (a) => encodeURIComponent(`Hi, this is CoGe from Shopkeep. Thanks for applying for a founding spot for ${a.shop_name}! When's a good time for a quick 15-minute demo?`);
-  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Contact</th><th>Sells</th><th>DMs a day</th><th>Applied</th><th>Status</th></tr></thead><tbody>
+  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Contact</th><th>Sells</th><th>DMs a day</th><th>Applied</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map((a) => `<tr>
       <td><b>${esc(a.shop_name)}</b>${a.city ? `<div class="muted small">${esc(a.city)}</div>` : ""}</td>
       <td><a href="https://instagram.com/${encodeURIComponent(a.instagram)}" target="_blank" rel="noopener">@${esc(a.instagram)}</a>
@@ -900,6 +948,7 @@ async function loadApplications() {
       <td>${esc(a.dms_per_day) || `<span class="muted">–</span>`}</td>
       <td class="muted small">${when(a.created_at)}</td>
       <td><select data-app="${a.id}">${statuses.map((st) => `<option${st === a.status ? " selected" : ""}>${st}</option>`).join("")}</select></td>
+      <td><button class="btn sm" data-invite="${a.id}">Invite</button></td>
     </tr>`).join("")}
   </tbody></table></div>`;
   box.querySelectorAll("select[data-app]").forEach((sel) => {
@@ -908,6 +957,73 @@ async function loadApplications() {
       toast(`Marked ${sel.value}`);
     });
   });
+  box.querySelectorAll("[data-invite]").forEach((b) => {
+    b.onclick = guard(async () => {
+      const { invite } = await api("/admin/invites", { method: "POST", body: { application_id: b.dataset.invite, plan: "founding" } });
+      showNewInvite(invite);
+      loadInvites();
+      loadApplications();
+      $("#invites-card").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+}
+
+// ── invite links (admin) ──────────────────────────────────────
+const inviteMessage = (inv) =>
+  `Hi! Here's your Shopkeep invite${inv.shop_name ? ` for ${inv.shop_name}` : ""}:\n${inv.url}\n\nIt works once and is valid for 14 days. After you sign up, the setup walks you through connecting Instagram, adding products and payments. Message me here if you get stuck.\n\nCoGe, Shopkeep`;
+const inviteWhatsApp = (inv) => `https://wa.me/${inv.application && inv.application.whatsapp ? "91" + inv.application.whatsapp : ""}?text=${encodeURIComponent(inviteMessage(inv))}`;
+
+function showNewInvite(inv) {
+  const box = $("#invitenew");
+  box.hidden = false;
+  box.innerHTML = `<div class="invite-new">
+    <p><b>Invite link${inv.shop_name ? ` for ${esc(inv.shop_name)}` : ""}</b> · ${esc(inv.plan || "no plan")}</p>
+    <div class="copy"><input readonly value="${esc(inv.url)}"><button type="button" class="btn sm" id="invcopy">Copy</button></div>
+    <div class="row" style="margin-top:8px;gap:8px"><a class="btn primary sm" href="${esc(inviteWhatsApp(inv))}" target="_blank" rel="noopener">Send on WhatsApp${inv.application && inv.application.whatsapp ? ` to ${esc(inv.application.whatsapp)}` : ""}</a><button type="button" class="btn sm" id="invcopymsg">Copy message</button></div>
+  </div>`;
+  $("#invcopy").onclick = () => navigator.clipboard.writeText(inv.url).then(() => toast("Link copied"));
+  $("#invcopymsg").onclick = () => navigator.clipboard.writeText(inviteMessage(inv)).then(() => toast("Message copied"));
+}
+
+async function loadInvites() {
+  const box = $("#invites");
+  let data;
+  try {
+    data = await api("/admin/invites");
+  } catch (err) {
+    box.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
+    return;
+  }
+  const sel = $("#inviteplan");
+  if (sel && sel.options.length < 2) sel.innerHTML = data.plans.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join("") + `<option value="">No plan (trial)</option>`;
+  const list = data.invites;
+  if (!list.length) {
+    box.innerHTML = `<p class="empty">No invite links yet.</p>`;
+    return;
+  }
+  const status = (i) =>
+    i.status === "used" ? `<span class="pill on">Used</span><div class="muted small">${esc(i.used_by_email || "")} · ${when(i.used_at)}</div>`
+    : i.status === "expired" ? `<span class="pill">Expired</span>`
+    : `<span class="pill needs">Open</span><div class="muted small">until ${new Date(i.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>`;
+  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Plan</th><th>Made</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((i) => `<tr>
+      <td><b>${esc(i.shop_name) || `<span class="muted">–</span>`}</b>${i.application ? `<div class="muted small">@${esc(i.application.instagram)}</div>` : ""}</td>
+      <td>${esc(i.plan || "trial")}</td>
+      <td class="muted small">${when(i.created_at)}</td>
+      <td>${status(i)}</td>
+      <td class="nowrap">${i.status === "open" ? `<button class="btn sm" data-show="${i.id}">Link</button> <button class="btn danger sm" data-revoke="${i.id}">Cancel</button>` : ""}</td>
+    </tr>`).join("")}
+  </tbody></table></div>`;
+  box.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => {
+    showNewInvite(list.find((i) => i.id === b.dataset.show));
+    $("#invites-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  box.querySelectorAll("[data-revoke]").forEach((b) => (b.onclick = guard(async () => {
+    if (!(await confirmDlg("Cancel this invite link?", "Nobody will be able to sign up with it."))) return;
+    await api(`/admin/invites/${b.dataset.revoke}`, { method: "DELETE" });
+    toast("Invite cancelled");
+    loadInvites();
+  })));
 }
 
 
