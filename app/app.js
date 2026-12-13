@@ -53,13 +53,20 @@ function toast(text, err = false) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), 3200);
 }
+// Runs an async handler, shows errors as a toast, and spins the button that started it.
 const guard = (fn) => async (...a) => {
+  const ev = a[0] instanceof Event ? a[0] : null;
+  const btn = ev && (ev.submitter || (ev.currentTarget instanceof HTMLButtonElement ? ev.currentTarget : null));
+  if (btn) btn.classList.add("busy");
   try {
     await fn(...a);
   } catch (e) {
     if (e.message !== "Please sign in") toast(e.message, true);
+  } finally {
+    if (btn) btn.classList.remove("busy");
   }
 };
+const bootDone = () => $("#boot") && $("#boot").classList.add("done");
 
 function ago(d) {
   const s = (Date.now() - new Date(d)) / 1000;
@@ -171,26 +178,31 @@ $("#logout").onclick = guard(async () => {
 
 // ── start & routing ───────────────────────────────────────────
 async function start() {
-  const reset = location.hash.match(/^#reset=([\w.-]+)$/);
-  if (reset) return showReset(reset[1]);
-  const join = location.hash.match(/^#join=([\w-]+)$/);
-  if (join) return showInvite(join[1]);
-  state.config = await fetch("/api/v1/config").then((r) => r.json()).catch(() => ({}));
   try {
-    state.me = await api("/me");
-  } catch {
-    return;
+    const reset = location.hash.match(/^#reset=([\w.-]+)$/);
+    if (reset) return showReset(reset[1]);
+    const join = location.hash.match(/^#join=([\w-]+)$/);
+    if (join) return await showInvite(join[1]);
+    state.config = await fetch("/api/v1/config").then((r) => r.json()).catch(() => ({}));
+    try {
+      state.me = await api("/me");
+    } catch {
+      return;
+    }
+    $("#auth").hidden = true;
+    $("#shell").hidden = false;
+    paintShell();
+    connectLive();
+    await route();
+  } finally {
+    bootDone();
   }
-  $("#auth").hidden = true;
-  $("#shell").hidden = false;
-  paintShell();
-  connectLive();
-  route();
 }
 
 function paintShell() {
   const s = state.me.shop;
   $("#shop-name").textContent = s.name;
+  $("#shop-avatar").textContent = (s.name.trim()[0] || "S").toUpperCase();
   const b = $("#bot-state");
   b.textContent = s.bot_enabled ? "Assistant on" : "Assistant off";
   b.className = s.bot_enabled ? "on" : "";
@@ -207,22 +219,54 @@ function route() {
   state.route = SCREENS[name] ? name : "home";
   state.param = param || null;
   $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.view === state.route));
-  render();
+  state.navigating = state.route !== state.shownRoute;
+  return render();
 }
 // A thin bar at the top shows a click registered while the next screen loads.
 let loadingTimer = null;
+// Moving to another screen also shows a skeleton of it if loading takes a moment;
+// live refreshes of the same screen keep what's there until the new data arrives.
 const render = guard(async () => {
   clearTimeout(loadingTimer);
-  loadingTimer = setTimeout(() => document.body.classList.add("loading"), 120);
+  const nav = state.navigating;
+  const route = state.route;
+  loadingTimer = setTimeout(() => {
+    document.body.classList.add("loading");
+    if (nav && route === state.route) {
+      view.classList.remove("enter");
+      view.innerHTML = skeleton(route);
+    }
+  }, 140);
   state.freshStats = null;
   try {
-    await SCREENS[state.route]();
+    await SCREENS[route]();
   } finally {
     clearTimeout(loadingTimer);
     document.body.classList.remove("loading");
   }
+  if (nav && route === state.route) {
+    state.navigating = false;
+    state.shownRoute = route;
+    view.classList.remove("enter");
+    void view.offsetWidth; // restart the entrance animation
+    view.classList.add("enter");
+    window.scrollTo(0, 0);
+  }
   refreshBadges(state.freshStats);
 });
+
+function skeleton(route) {
+  const line = (w) => `<div class="sk sk-line w${w}"></div>`;
+  const card = (n = 3) => `<div class="sk-card">${line(40)}${Array.from({ length: n }, (_, i) => line([80, 60, 30][i % 3])).join("")}</div>`;
+  const list = (n) => `<div class="sk-card sk-list">${Array.from({ length: n }, () => `<div class="sk-item"><div class="sk sk-dot"></div><div>${line(40)}${line(80)}</div></div>`).join("")}</div>`;
+  const head = `<div class="sk sk-title"></div><div class="sk sk-sub"></div>`;
+  const body =
+    route === "home" ? `<div class="sk-row">${Array.from({ length: 4 }, () => `<div class="sk-card">${line(60)}<div class="sk sk-big"></div></div>`).join("")}</div>${card(2)}<div class="sk-row" style="grid-template-columns:1.2fr 1fr">${card(4)}${card(3)}</div>`
+    : route === "products" ? `<div class="sk-row">${Array.from({ length: 8 }, () => card(2)).join("")}</div>`
+    : route === "settings" || route === "setup" ? `${card(3)}${card(4)}`
+    : list(6);
+  return `<div class="sk-page" aria-busy="true" aria-label="Loading">${head}${body}</div>`;
+}
 
 // ── live updates ─────────────────────────────────────────────
 let events = null;
@@ -276,7 +320,7 @@ async function home() {
   ];
   const left = steps.filter((x) => !x.done && !x.optional).length;
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Good ${greeting()}, ${esc((state.me.user.name || "").split(" ")[0] || "there")}</h1>
+    <div class="page-head"><div class="grow"><h1>Good ${greeting()}, ${esc((state.me.user.name || "").split(" ")[0] || "there")}</h1><p class="page-sub">Here's how your shop is doing today.</p></div>
       ${state.me.ai ? "" : `<span class="pill needs">No AI key on the server</span>`}</div>
     <div class="stats">
       <a class="stat" href="#orders"><span>Orders today</span><b>${stats.orders_24h}</b></a>
@@ -330,7 +374,7 @@ async function inbox() {
   const list = conversations.filter((c) => c.channel === "instagram");
   const openId = state.param;
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Inbox</h1>
+    <div class="page-head"><div class="grow"><h1>Inbox</h1><p class="page-sub">Your Instagram chats, with the assistant's replies.</p></div>
       ${state.me.shop.instagram.connected ? `<span class="muted small">@${esc(state.me.shop.instagram.username)}</span>` : `<a class="btn sm" href="#settings">Connect Instagram</a>`}</div>
     <div class="card inbox ${openId ? "open" : ""}">
       <div class="conv-list">
@@ -419,7 +463,7 @@ async function orders() {
   const f = state.orderFilter;
   const { orders } = await api(`/orders${f === "all" ? "" : `?status=${f}`}`);
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Orders</h1>
+    <div class="page-head"><div class="grow"><h1>Orders</h1><p class="page-sub">Everything customers ordered in your DMs.</p></div>
       <div class="chips">${[["open", "Open"], ["review", "COD review"], ["awaiting_payment", "Unpaid"], ["paid", "Paid"], ["confirmed", "Confirmed"], ["shipped", "Shipped"], ["all", "All"]].map(([k, l]) => `<button data-f="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="card">${orders.length ? `<table class="table"><thead><tr><th>Order</th><th>Customer</th><th class="hide-sm">Item</th><th>Status</th><th class="num">Total</th></tr></thead>
       <tbody>${orders.map((o) => `
@@ -479,7 +523,7 @@ async function verifyPin(btn) {
 async function products() {
   const { products } = await api("/products");
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Products</h1>${products.length ? `<button class="btn" id="export">Download sheet</button>` : ""}<button class="btn" id="import">Import from sheet</button><button class="btn primary" id="add">Add product</button></div>
+    <div class="page-head"><div class="grow"><h1>Products</h1><p class="page-sub">What the assistant can sell, with prices and sizes.</p></div>${products.length ? `<button class="btn" id="export">Download sheet</button>` : ""}<button class="btn" id="import">Import from sheet</button><button class="btn primary" id="add">Add product</button></div>
     ${products.length ? `<div class="prod-grid">${products.map((p) => `
       <div class="card prod" data-id="${p.id}">
         <div class="row"><h3 class="grow">${esc(p.name)}</h3>${p.active ? "" : `<span class="pill">Hidden</span>`}</div>
@@ -621,13 +665,13 @@ function productDialog(p) {
 async function leads() {
   const { leads } = await api("/leads");
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Enquiries</h1><span class="muted small">Bulk and custom orders the assistant collected</span></div>
+    <div class="page-head"><div class="grow"><h1>Enquiries</h1><p class="page-sub">Bulk and custom orders the assistant collected for you.</p></div></div>
     <div class="card">${leads.length ? `<table class="table"><thead><tr><th>Enquiry</th><th class="hide-sm">Details</th><th>Contact</th><th>Status</th></tr></thead><tbody>
       ${leads.map((l) => `<tr><td><b>${esc(l.data.summary)}</b><span class="sub">${l.data.quantity ? esc(l.data.quantity) + " pcs · " : ""}by ${esc(l.data.deadline || "—")} · ${ago(l.created_at)}</span></td>
         <td class="hide-sm">${esc(l.data.details)}</td>
         <td>${esc(l.data.contact_name)}<span class="sub">${esc(l.data.phone || "")}</span>${l.conversation_id ? `<a class="sub" href="#inbox/${l.conversation_id}">Open chat</a>` : ""}</td>
         <td><select data-lead="${l.id}">${["new", "contacted", "won", "lost"].map((s) => `<option ${l.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("")}
-    </tbody></table>` : `<p class="empty">${state.me.shop.settings.bulk_orders ? "No enquiries yet." : `Bulk / custom orders are off. Describe what you offer under <a href="#settings">Settings → Bulk orders</a> and the assistant will collect enquiries.`}</p>`}</div>`;
+    </tbody></table>` : `<p class="empty">${state.me.shop.settings.bulk_orders ? "No enquiries yet." : `Bulk / custom orders are off. Describe what you offer under <a href="#settings/knowledge">Settings → Answers &amp; policies</a> and the assistant will collect enquiries.`}</p>`}</div>`;
   $$("[data-lead]").forEach((s) => (s.onchange = guard(async () => (await api(`/leads/${s.dataset.lead}`, { method: "POST", body: { status: s.value } }), toast("Saved"), refreshBadges()))));
 }
 
@@ -635,7 +679,7 @@ async function leads() {
 async function test() {
   const { messages } = await api("/test-chat");
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Test chat</h1><button class="btn" id="reset">Start over</button></div>
+    <div class="page-head"><div class="grow"><h1>Test chat</h1><p class="page-sub">Chat like a customer would. Nothing goes to Instagram.</p></div><button class="btn" id="reset">Start over</button></div>
     <div class="test-wrap">
       <div class="card phone">
         <div class="thread-head"><div class="who"><b>You, as a customer</b><span class="sub">Nothing here goes to Instagram</span></div></div>
@@ -685,6 +729,15 @@ async function test() {
 test.live = () => {};
 
 // ── Settings ──────────────────────────────────────────────────
+const SETTINGS_SECTIONS = [
+  { id: "general", label: "Assistant", sub: "On/off, Instagram, reply timing", icon: '<path d="M12 3v3M12 18v3M4.6 6.6l2.1 2.1M17.3 15.3l2.1 2.1M3 12h3M18 12h3M4.6 17.4l2.1-2.1M17.3 8.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/>' },
+  { id: "shop", label: "Shop profile", sub: "Name, contact, about", icon: '<path d="M4 9l1.5-5h13L20 9M4 9h16M4 9v11h16V9M9 20v-6h6v6"/>' },
+  { id: "delivery", label: "Delivery & payments", sub: "Fees, UPI, cash on delivery", icon: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>' },
+  { id: "knowledge", label: "Answers & policies", sub: "Returns, offers, FAQs", icon: '<path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/>' },
+  { id: "account", label: "Account", sub: "Password, sign out", icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
+  { id: "admin", label: "Admin", sub: "Invites, shops, applications", icon: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', admin: true },
+];
+
 async function settings() {
   state.me = await api("/me");
   paintShell();
@@ -695,7 +748,10 @@ async function settings() {
   const igError = q.get("ig") === "error" ? q.get("reason") || "Couldn't connect" : null;
   if (q.get("ig") === "cancelled") toast("Instagram connection cancelled");
   if (q.get("ig") === "need_id") toast("Almost there: enter your Instagram account ID");
-  if (q.get("ig")) history.replaceState(null, "", "#settings");
+  const sections = SETTINGS_SECTIONS.filter((x) => !x.admin || state.me.user.is_admin);
+  const sec = sections.find((x) => x.id === state.param) || sections[0];
+  if (q.get("ig")) history.replaceState(null, "", `#settings${sec.id === "general" ? "" : "/" + sec.id}`);
+
   const f = (name, label, opts = {}) => {
     const v = st[name] ?? "";
     const input = opts.area
@@ -703,133 +759,165 @@ async function settings() {
       : `<input name="${name}" ${opts.type ? `type="${opts.type}" min="0"` : ""} value="${esc(v)}" placeholder="${esc(opts.ph || "")}">`;
     return `<label class="${opts.full ? "full" : ""}">${label}${input}${opts.hint ? `<span class="hint">${opts.hint}</span>` : ""}</label>`;
   };
+  const card = (title, desc, body, extra = "") => `<section class="card scard" ${extra}><header><h2>${title}</h2>${desc ? `<p>${desc}</p>` : ""}</header><div class="scard-body">${body}</div></section>`;
+  const saveBar = `<div class="savebar"><span>Unsaved changes</span><button type="button" class="btn" data-discard>Discard</button><button class="btn primary">Save changes</button></div>`;
+  const form = (id, title, desc, body) => `<form class="card scard sform" id="${id}"><header><h2>${title}</h2>${desc ? `<p>${desc}</p>` : ""}</header><div class="scard-body"><div class="form-grid">${body}</div></div>${saveBar}</form>`;
   const canGoLive = s.instagram.connected && state.me.ai;
-  view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Settings</h1></div>
-    <div class="settings">
-      <section class="card pad"><div class="row">
-        <div class="grow"><h2>Assistant</h2><p class="muted small" style="margin:4px 0 0">${s.bot_enabled ? "Replying to your Instagram DMs." : canGoLive ? "Off. Turn it on to start replying to DMs." : "Connect Instagram first" + (state.me.ai ? "." : ", and add an AI key to the server.")}</p></div>
-        <label class="switch"><input type="checkbox" id="bot" ${s.bot_enabled ? "checked" : ""} ${canGoLive || s.bot_enabled ? "" : "disabled"}><span></span></label></div>
-      </section>
+  let body = "";
 
-      <section class="card pad"><h2>Instagram</h2>
-        ${s.instagram.connected
-          ? `<div class="row" style="margin-top:10px"><span class="pill on">Connected</span><b class="grow">@${esc(s.instagram.username)} <span class="muted small mono" style="font-weight:400">${esc(s.instagram.account_id || "")}</span></b><button class="btn danger sm" id="ig-off">Disconnect</button></div>
-             <p class="muted small">Connection renews automatically${s.instagram.expires_at ? ` (current one valid until ${new Date(s.instagram.expires_at).toLocaleDateString("en-IN")})` : ""}.</p>`
-          : s.instagram.needs_account_id
-            ? `<p class="muted small" style="margin-top:8px">Meta connected Shopkeep to your business, but didn't say which Instagram account to use. Enter its ID once:</p>
-               <ol class="how small">
-                 <li>Open <b>business.facebook.com → Settings → Accounts → Instagram accounts</b>.</li>
-                 <li>Click your account (e.g. coge.in). Copy the long number shown as its <b>ID</b>.</li>
-               </ol>
-               <form id="igidform" class="row" style="margin-top:10px">
-                 <input name="ig_user_id" class="grow mono" inputmode="numeric" placeholder="e.g. 17841400000000000" required>
-                 <button class="btn primary">Use this account</button>
-               </form>
-               <p class="form-error" id="igid-err"></p>
-               <p class="muted small">Or <button type="button" class="link" id="ig-on">connect again</button>.</p>`
-          : (igError ? `<p class="banner" style="margin:10px 0;border-radius:9px">Couldn't connect: ${esc(igError)}</p>` : "") + (state.me.instagram_available
-            ? `<p class="muted small">Needs an Instagram professional account (Business or Creator). ${state.me.instagram_mode === "unified"
-                ? "You'll sign in with Facebook or Instagram, pick your business and your Instagram account, and allow Shopkeep to manage messages."
-                : "You'll sign in on Instagram and allow Shopkeep to read and reply to messages."}
-               Also turn on <b>Allow access to messages</b> in the Instagram app (Settings → Messages and story replies → Message controls → Connected tools).</p>
-               <button class="btn primary" id="ig-on">Connect Instagram</button>`
-            : `<p class="muted small">Instagram isn't set up on this server yet. The server owner needs to add META_APP_ID, META_APP_SECRET and META_CONFIG_ID (see SETUP-INSTAGRAM.md).</p>`)}
+  if (sec.id === "general") {
+    const igCard = s.instagram.connected
+      ? `<div class="ig-row"><span class="ig-av">${esc((s.instagram.username || "?")[0].toUpperCase())}</span><div class="grow"><b>@${esc(s.instagram.username)}</b><span class="muted small">Connected${s.instagram.expires_at ? ` · renews automatically, current access valid until ${new Date(s.instagram.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}</span></div><button class="btn danger sm" id="ig-off">Disconnect</button></div>`
+      : s.instagram.needs_account_id
+        ? `<p class="muted">Meta connected Shopkeep to your business, but didn't say which Instagram account to use. Enter its ID once:</p>
+           <ol class="how small">
+             <li>Open <b>business.facebook.com → Settings → Accounts → Instagram accounts</b>.</li>
+             <li>Click your account. Copy the long number shown as its <b>ID</b>.</li>
+           </ol>
+           <form id="igidform" class="row" style="margin-top:12px">
+             <input name="ig_user_id" class="grow mono" inputmode="numeric" placeholder="e.g. 17841400000000000" required>
+             <button class="btn primary">Use this account</button>
+           </form>
+           <p class="form-error" id="igid-err"></p>
+           <p class="muted small">Or <button type="button" class="link" id="ig-on">connect again</button>.</p>`
+        : (igError ? `<p class="banner" style="margin:0 0 12px;border-radius:10px">Couldn't connect: ${esc(igError)}</p>` : "") + (state.me.instagram_available
+          ? `<p class="muted">Needs an Instagram professional account (Business or Creator). ${state.me.instagram_mode === "unified"
+              ? "You'll sign in with Facebook or Instagram, pick your business and Instagram account, and allow Shopkeep to manage messages."
+              : "You'll sign in on Instagram and allow Shopkeep to read and reply to messages."}
+             Also turn on <b>Allow access to messages</b> in the Instagram app (Settings → Messages and story replies → Message controls → Connected tools).</p>
+             <button class="btn primary" id="ig-on" style="margin-top:6px">Connect Instagram</button>`
+          : `<p class="muted">Instagram isn't set up on this server yet. The server owner needs to add META_APP_ID, META_APP_SECRET and META_CONFIG_ID (see SETUP-INSTAGRAM.md).</p>`);
+    body = `
+      <section class="card hero-card ${s.bot_enabled ? "is-on" : ""}">
+        <div class="hero-dot"><i></i></div>
+        <div class="grow"><h2>${s.bot_enabled ? "Your assistant is live" : "Your assistant is off"}</h2>
+          <p>${s.bot_enabled ? "It's replying to Instagram DMs right now, day and night." : canGoLive ? "Turn it on to start replying to new Instagram DMs." : "Connect Instagram below first" + (state.me.ai ? "." : ", and add an AI key to the server.")}</p></div>
+        <label class="switch big"><input type="checkbox" id="bot" ${s.bot_enabled ? "checked" : ""} ${canGoLive || s.bot_enabled ? "" : "disabled"} aria-label="Assistant on or off"><span></span></label>
       </section>
-
-      <form class="card pad" id="shopform">
-        <h2>Shop details</h2><p class="muted small" style="margin:4px 0 0">The assistant answers only from what's written here and in Products.</p>
-        <div class="form-grid">
-          <label>Shop name<input name="__name" value="${esc(s.name)}" required></label>
-          ${f("handle", "Instagram handle", { ph: "e.g. yourshop" })}
-          ${f("location", "City / area", { ph: "e.g. Gandhipuram, Coimbatore" })}
-          ${f("phone", "Shop phone", { ph: "+91 …" })}
-          ${f("about", "About the shop", { area: true, full: true, ph: "What you sell, what you're known for" })}
-          ${f("address", "Store address", { full: true, ph: "Leave empty if online only" })}
-          ${f("staff_hours", "Team hours", { ph: "9 AM – 9 PM", hint: "When a person is around to take over" })}
-          <label>Order number prefix<input name="__prefix" value="${esc(s.order_prefix)}" maxlength="8"><span class="hint">Orders look like ${esc(s.order_prefix)}-1001</span></label>
+      ${card("Instagram", "The account the assistant replies from.", igCard)}
+      ${form("f-behaviour", "Reply timing", "Fine-tune how the assistant takes turns with your team.", `
+        ${f("debounce_seconds", "Wait for more messages (seconds)", { type: "number", hint: "Customers often send 2–3 messages in a row; the assistant answers them together" })}
+        ${f("human_pause_hours", "Stay quiet after your team replies (hours)", { type: "number", hint: "When someone from your team replies in a chat, the assistant waits this long before replying there again" })}
+        ${f("staff_hours", "Team hours", { ph: "9 AM – 9 PM", hint: "When a person is around to take over" })}`)}`;
+  } else if (sec.id === "shop") {
+    body = form("f-shop", "Shop profile", "The assistant uses this to introduce your shop and answer basic questions.", `
+      <label>Shop name<input name="__name" value="${esc(s.name)}" required></label>
+      ${f("handle", "Instagram handle", { ph: "e.g. yourshop" })}
+      ${f("location", "City / area", { ph: "e.g. Gandhipuram, Coimbatore" })}
+      ${f("phone", "Shop phone", { ph: "+91 …" })}
+      ${f("about", "About the shop", { area: true, full: true, ph: "What you sell, what you're known for" })}
+      ${f("address", "Store address", { full: true, ph: "Leave empty if you only sell online" })}
+      <label>Order number prefix<input name="__prefix" value="${esc(s.order_prefix)}" maxlength="8"><span class="hint">Orders look like ${esc(s.order_prefix)}-1001</span></label>`);
+  } else if (sec.id === "delivery") {
+    body = `${form("f-delivery", "Delivery &amp; payments", "What customers pay on top of the product, and how they can pay.", `
+        <div class="full group-title">Delivery</div>
+        ${f("delivery_time", "Delivery time", { full: true, ph: "2–3 days in your state, 4–6 days elsewhere" })}
+        ${f("delivery_fee", "Delivery fee (₹)", { type: "number" })}
+        ${f("free_delivery_above", "Free delivery above (₹)", { type: "number", hint: "0 = never free" })}
+        <div class="full group-title">Payments</div>
+        <div class="full options">
+          <label class="option"><input type="checkbox" name="pay_upi" ${st.payments.upi ? "checked" : ""}><span><b>UPI</b><small>Paid before you ship</small></span></label>
+          <label class="option"><input type="checkbox" name="pay_cod" ${st.payments.cod ? "checked" : ""}><span><b>Cash on delivery</b><small>Customer pays the courier</small></span></label>
         </div>
-        <h2 style="margin-top:22px">Delivery &amp; payment</h2>
-        <div class="form-grid">
-          ${f("delivery_time", "Delivery time", { ph: "2–3 days in your state, 4–6 days elsewhere" })}
-          ${f("delivery_fee", "Delivery fee (₹)", { type: "number" })}
-          ${f("free_delivery_above", "Free delivery above (₹)", { type: "number", hint: "0 = never free" })}
-          ${f("cod_fee", "COD fee (₹)", { type: "number" })}
-          <div class="full"><label>Payment methods</label><div class="checks">
-            <label><input type="checkbox" name="pay_upi" ${st.payments.upi ? "checked" : ""}> UPI (paid before shipping)</label>
-            <label><input type="checkbox" name="pay_cod" ${st.payments.cod ? "checked" : ""}> Cash on delivery</label></div></div>
-          ${f("upi_id", "Your UPI ID", { ph: "shopname@okaxis", hint: "Sent for UPI orders when Razorpay isn't connected" })}
-          ${f("returns_policy", "Returns / exchange", { area: true, ph: "Size exchange within 7 days if unused, with tags" })}
-        </div>
-        <h2 style="margin-top:22px">What the assistant should know</h2>
-        <div class="form-grid">
-          ${f("offers", "Current offers", { area: true, full: true, ph: "e.g. 3 jerseys for ₹1499 till Sunday" })}
-          ${f("bulk_orders", "Bulk / custom orders", { area: true, full: true, ph: "e.g. Team kits from 10 pieces, ₹450–650 per set, 7–10 days. Leave empty if you don't take them.", hint: "If filled in, the assistant collects these enquiries for you" })}
-          ${f("faq", "Other answers", { area: true, full: true, rows: 5, ph: "Anything customers often ask: fabric, sizing advice, store timings, how long printing takes…" })}
-          ${f("holding_message", "Message when the assistant can't answer", { full: true, ph: "Thanks for your message! Our team will get back to you soon 🙏" })}
-          ${f("human_pause_hours", "Stay quiet after a person replies (hours)", { type: "number", hint: "When your team replies in a chat, the assistant waits this long before replying there again" })}
-          ${f("debounce_seconds", "Wait for more messages (seconds)", { type: "number", hint: "Customers often send 2–3 messages in a row; the assistant answers them together" })}
-        </div>
-        <div class="dlg-foot"><button class="btn primary">Save</button></div>
-      </form>
-
-      <section class="card pad" id="pay"><h2>Razorpay <span class="muted small" style="font-weight:400">(optional: confirm UPI payments automatically)</span></h2>
-        ${razorpayBlock(s)}
-      </section>
-
-      <section class="card pad"><h2>Your account</h2>
-        <p class="muted small" style="margin:4px 0 0">Signed in as <b>${esc(state.me.user.email)}</b>. Changing the password signs you out on other devices.</p>
-        <form id="pwform" class="form-grid">
-          <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
-          <label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"><span class="hint">At least 8 characters</span></label>
-          <div style="align-self:end"><button class="btn primary">Change password</button></div>
-        </form>
-      </section>
-
-      ${state.me.user.is_admin ? `<section class="card pad"><h2>Admin: password reset link</h2>
-        <p class="muted small" style="margin:4px 0 0">For a shop owner who forgot their password. Make a link, check it's really them, and send it on WhatsApp. It works once, for 24 hours.</p>
-        <form id="resetlinkform" class="row" style="margin-top:10px">
-          <input name="email" type="email" class="grow" placeholder="owner's account email" required>
-          <button class="btn primary">Make link</button>
-        </form>
-        <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div>
-      </section>
-      <section class="card" id="invites-card"><div class="pad"><h2>Admin: invite links</h2>
-        <p class="muted small" style="margin:4px 0 0">Each link creates one shop account, then stops working. Unused links expire after 14 days. The shop starts on the plan you pick.</p>
-        <form id="inviteform" class="row wrap" style="margin-top:10px">
+        ${f("upi_id", "Your UPI ID", { ph: "shopname@okaxis", hint: s.payments ? "Razorpay is connected, so customers get a payment link instead" : "Sent to customers for UPI orders. You confirm the payment from your bank app." })}
+        ${f("cod_fee", "COD fee (₹)", { type: "number", hint: "0 if you don't charge extra" })}`)}
+      ${card(`Razorpay <span class="tag-opt">Optional</span>`, "Confirm UPI payments automatically: customers get a payment link, and the order confirms itself when they pay.", razorpayBlock(s), 'id="pay"')}`;
+  } else if (sec.id === "knowledge") {
+    body = form("f-knowledge", "Answers &amp; policies", "The assistant answers only from what's written here and in Products. The more you add, the fewer chats need you.", `
+      ${f("returns_policy", "Returns / exchange", { area: true, full: true, ph: "Size exchange within 7 days if unused, with tags" })}
+      ${f("offers", "Current offers", { area: true, full: true, ph: "e.g. 3 jerseys for ₹1499 till Sunday" })}
+      ${f("bulk_orders", "Bulk / custom orders", { area: true, full: true, ph: "e.g. Team kits from 10 pieces, ₹450–650 per set, 7–10 days. Leave empty if you don't take them.", hint: "If filled in, the assistant collects these enquiries for you" })}
+      ${f("faq", "Other answers", { area: true, full: true, rows: 5, ph: "Anything customers often ask: fabric, sizing advice, store timings, how long printing takes…" })}
+      ${f("holding_message", "Message when the assistant can't answer", { full: true, ph: "Thanks for your message! Our team will get back to you soon 🙏" })}`);
+  } else if (sec.id === "account") {
+    body = `${card("Signed in", "", `<div class="ig-row"><span class="ig-av me">${esc((state.me.user.name || state.me.user.email)[0].toUpperCase())}</span><div class="grow"><b>${esc(state.me.user.name || "Shop owner")}</b><span class="muted small">${esc(state.me.user.email)}</span></div><button class="btn sm" id="signout2">Sign out</button></div>`)}
+      <form class="card scard" id="pwform"><header><h2>Change password</h2><p>Changing it signs you out on your other devices.</p></header><div class="scard-body"><div class="form-grid">
+        <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+        <label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"><span class="hint">At least 8 characters</span></label>
+      </div><div class="scard-foot"><button class="btn primary">Change password</button></div></div></form>`;
+  } else if (sec.id === "admin") {
+    body = `
+      <section class="card scard" id="invites-card"><header><h2>Invite links</h2><p>Each link creates one shop account, then stops working. Unused links expire after 14 days. The shop starts on the plan you pick.</p></header>
+        <div class="scard-body"><form id="inviteform" class="row wrap">
           <input name="shop_name" class="grow" placeholder="Shop name (optional, fills in their form)">
           <select name="plan" id="inviteplan"><option value="founding">Founding</option></select>
           <button class="btn primary">Make invite link</button>
         </form>
         <div id="invitenew" hidden></div></div>
-        <div id="invites"><p class="empty">Loading…</p></div>
+        <div id="invites">${skelRows(3)}</div>
       </section>
-      <section class="card"><div class="pad"><h2>Admin: shops, plans and usage</h2>
-        <p class="muted small" style="margin:4px 0 0">Set each shop's plan once they pay. Conversations are counted for this month (India time). Shops get an alert at 80% and 100%.</p></div>
-        <div id="adminshops"><p class="empty">Loading…</p></div>
+      <section class="card scard"><header><h2>Founding-spot applications</h2><p>From the form on the website. Message them on WhatsApp, keep the status up to date, and send an invite when they say yes.</p></header>
+        <div id="applications">${skelRows(3)}</div>
       </section>
-      <section class="card"><div class="pad"><h2>Admin: founding-spot applications</h2>
-        <p class="muted small" style="margin:4px 0 0">From the form on the website. Message them on WhatsApp and keep the status up to date.</p></div>
-        <div id="applications"><p class="empty">Loading…</p></div>
-      </section>` : ""}
-    </div>`;
+      <section class="card scard"><header><h2>Shops, plans and usage</h2><p>Set each shop's plan once they pay. Conversations are counted for this month (India time). Shops get an alert at 80% and 100%.</p></header>
+        <div id="adminshops">${skelRows(3)}</div>
+      </section>
+      <section class="card scard"><header><h2>Password reset link</h2><p>For a shop owner who forgot their password. Make a link, check it's really them, and send it on WhatsApp. It works once, for 24 hours.</p></header>
+        <div class="scard-body"><form id="resetlinkform" class="row">
+          <input name="email" type="email" class="grow" placeholder="Owner's account email" required>
+          <button class="btn primary">Make link</button>
+        </form>
+        <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div></div>
+      </section>`;
+  }
 
-  $("#bot").onchange = guard(async (e) => {
-    try {
-      await api("/shop", { method: "PUT", body: { bot_enabled: e.target.checked } });
-      toast(e.target.checked ? "Assistant is on" : "Assistant is off");
-    } catch (err) {
-      e.target.checked = !e.target.checked;
-      throw err;
-    }
-    render();
+  view.innerHTML = `
+    <div class="page-head"><div class="grow"><h1>Settings</h1><p class="page-sub">How your assistant works and what it knows about your shop.</p></div></div>
+    <div class="settings-layout">
+      <nav class="snav">${sections.map((x) => `<a href="#settings${x.id === "general" ? "" : "/" + x.id}" class="${x.id === sec.id ? "on" : ""}"><svg viewBox="0 0 24 24">${x.icon}</svg><span><b>${x.label}</b><small>${x.sub}</small></span></a>`).join("")}</nav>
+      <div class="settings">${body}</div>
+    </div>`;
+  if (state.settingsSec !== sec.id) $(".settings").classList.add("enter");
+  state.settingsSec = sec.id;
+  const active = $(".snav a.on");
+  if (active && active.scrollIntoView && innerWidth <= 900) active.scrollIntoView({ block: "nearest", inline: "center" });
+
+  // Forms with a save bar: the bar appears once something changes.
+  $$(".sform").forEach((fm) => {
+    const snap = () => JSON.stringify([...new FormData(fm)]);
+    let initial = snap();
+    const check = () => fm.classList.toggle("dirty", snap() !== initial);
+    fm.addEventListener("input", check);
+    fm.addEventListener("change", check);
+    $("[data-discard]", fm).onclick = () => {
+      fm.reset();
+      check();
+    };
+    fm.onsubmit = guard(async (e) => {
+      e.preventDefault();
+      const fd = new FormData(fm);
+      const out = {};
+      for (const [k, v] of fd) if (!k.startsWith("__") && !k.startsWith("pay_")) out[k] = v;
+      const body = { settings: out };
+      if (fm.elements.pay_upi) {
+        out.payments = { upi: fd.get("pay_upi") === "on", cod: fd.get("pay_cod") === "on" };
+        if (!out.payments.upi && !out.payments.cod) throw new Error("Pick at least one payment method");
+      }
+      if (fd.has("__name")) body.name = fd.get("__name");
+      if (fd.has("__prefix")) body.order_prefix = fd.get("__prefix");
+      await api("/shop", { method: "PUT", body });
+      initial = snap();
+      check();
+      toast("Saved");
+      render();
+    });
   });
+
+  if ($("#bot"))
+    $("#bot").onchange = guard(async (e) => {
+      try {
+        await api("/shop", { method: "PUT", body: { bot_enabled: e.target.checked } });
+        toast(e.target.checked ? "Assistant is on" : "Assistant is off");
+      } catch (err) {
+        e.target.checked = !e.target.checked;
+        throw err;
+      }
+      render();
+    });
   if ($("#ig-on")) $("#ig-on").onclick = guard(async () => (location.href = (await api("/instagram/connect", { method: "POST" })).url));
   if ($("#igidform"))
-    $("#igidform").onsubmit = async (e) => {
+    $("#igidform").onsubmit = guard(async (e) => {
       e.preventDefault();
-      const btn = $("button", e.target);
-      btn.disabled = true;
       $("#igid-err").textContent = "";
       try {
         await api("/instagram/account", { method: "POST", body: { ig_user_id: new FormData(e.target).get("ig_user_id") } });
@@ -837,33 +925,23 @@ async function settings() {
         render();
       } catch (err) {
         $("#igid-err").textContent = err.message;
-      } finally {
-        btn.disabled = false;
       }
-    };
-  if ($("#ig-off")) $("#ig-off").onclick = guard(async () => {
-    if (!(await confirmDlg("Disconnect Instagram?", "The assistant stops replying until you connect again."))) return;
-    await api("/instagram/disconnect", { method: "POST" });
-    render();
-  });
-  bindRazorpay(s);
-  $("#shopform").onsubmit = guard(async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const out = {};
-    for (const [k, v] of fd) if (!k.startsWith("__") && !k.startsWith("pay_")) out[k] = v;
-    out.payments = { upi: fd.get("pay_upi") === "on", cod: fd.get("pay_cod") === "on" };
-    if (!out.payments.upi && !out.payments.cod) throw new Error("Pick at least one payment method");
-    await api("/shop", { method: "PUT", body: { name: fd.get("__name"), order_prefix: fd.get("__prefix"), settings: out } });
-    toast("Saved");
-    render();
-  });
-  $("#pwform").onsubmit = guard(async (e) => {
-    e.preventDefault();
-    await api("/auth/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
-    e.target.reset();
-    toast("Password changed");
-  });
+    });
+  if ($("#ig-off"))
+    $("#ig-off").onclick = guard(async () => {
+      if (!(await confirmDlg("Disconnect Instagram?", "The assistant stops replying until you connect again."))) return;
+      await api("/instagram/disconnect", { method: "POST" });
+      render();
+    });
+  if ($("#rzpform")) bindRazorpay(s);
+  if ($("#signout2")) $("#signout2").onclick = () => $("#logout").click();
+  if ($("#pwform"))
+    $("#pwform").onsubmit = guard(async (e) => {
+      e.preventDefault();
+      await api("/auth/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+      e.target.reset();
+      toast("Password changed");
+    });
   if ($("#resetlinkform"))
     $("#resetlinkform").onsubmit = guard(async (e) => {
       e.preventDefault();
@@ -886,6 +964,7 @@ async function settings() {
   }
   if ($("#adminshops")) loadAdminShops();
 }
+const skelRows = (n) => `<div class="sk-rows">${Array.from({ length: n }, () => `<div class="sk sk-line w80"></div>`).join("")}</div>`;
 
 async function loadAdminShops() {
   const box = $("#adminshops");
@@ -1135,7 +1214,7 @@ async function setup() {
   }
 
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Set up Shopkeep</h1><a class="btn sm" href="#home">Do this later</a></div>
+    <div class="page-head"><div class="grow"><h1>Set up Shopkeep</h1><p class="page-sub">Five short steps, about ten minutes.</p></div><a class="btn sm" href="#home">Do this later</a></div>
     <ol class="wz-steps">${SETUP_STEPS.map((x, i) => `<li class="${i === step ? "on" : ""} ${done[x.id] ? "done" : ""}"><a href="#setup/${x.id}"><span class="dot">${done[x.id] ? "✓" : i + 1}</span><span class="lbl">${x.label}</span></a></li>`).join("")}</ol>
     <section class="card pad wz">
       <p class="wz-count">Step ${step + 1} of ${SETUP_STEPS.length}</p>
