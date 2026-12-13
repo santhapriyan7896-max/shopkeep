@@ -243,6 +243,7 @@ async function home() {
       <a class="stat ${stats.to_review ? "warn" : ""}" href="#orders"><span>COD to review</span><b>${stats.to_review}</b></a>
       <a class="stat ${stats.needs_human ? "warn" : ""}" href="#inbox"><span>Chats needing you</span><b>${stats.needs_human}</b></a>
     </div>
+    ${usageCard(stats.usage)}
     <div class="two">
       <section class="card pad">
         <h2>${left ? `Get set up · ${left} step${left > 1 ? "s" : ""} left` : "You're all set"}</h2>
@@ -255,6 +256,22 @@ async function home() {
     </div>`;
   const ra = $("#read-all");
   if (ra) ra.onclick = guard(async () => (await api("/alerts/read", { method: "POST" }), render()));
+}
+function usageCard(u) {
+  if (!u) return "";
+  const n = (v) => Number(v).toLocaleString("en-IN");
+  const month = new Date().toLocaleDateString("en-IN", { month: "long" });
+  if (!u.limit)
+    return `<section class="card pad usage"><div class="row"><h2 class="grow">Conversations in ${month}</h2><b class="usage-num">${n(u.used)}</b></div>
+      <p class="muted small">One conversation is one customer chatting within 24 hours, however many messages they send.</p></section>`;
+  const pct = Math.round((u.used / u.limit) * 100);
+  const tone = pct >= 100 ? "over" : pct >= 80 ? "near" : "";
+  const note = pct >= 100 ? "You're over this month's limit. Shopkeep keeps replying; we'll message you about the right plan." : pct >= 80 ? "You're close to this month's limit. Shopkeep keeps replying even if you go over." : "One conversation is one customer chatting within 24 hours, however many messages they send.";
+  return `<section class="card pad usage ${tone}">
+    <div class="row"><h2 class="grow">Conversations in ${month}</h2><span class="pill">${esc(u.plan_label)} plan</span></div>
+    <div class="usage-line"><b class="usage-num">${n(u.used)}</b><span class="muted">of ${n(u.limit)}</span><span class="grow"></span><span class="muted small">${pct}%</span></div>
+    <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${u.limit}" aria-valuenow="${u.used}"><i style="width:${Math.min(100, pct)}%"></i></div>
+    <p class="muted small">${note}</p></section>`;
 }
 function greeting() {
   const h = new Date().getHours();
@@ -748,6 +765,10 @@ async function settings() {
         </form>
         <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div>
       </section>
+      <section class="card"><div class="pad"><h2>Admin: shops, plans and usage</h2>
+        <p class="muted small" style="margin:4px 0 0">Set each shop's plan once they pay. Conversations are counted for this month (India time). Shops get an alert at 80% and 100%.</p></div>
+        <div id="adminshops"><p class="empty">Loading…</p></div>
+      </section>
       <section class="card"><div class="pad"><h2>Admin: founding-spot applications</h2>
         <p class="muted small" style="margin:4px 0 0">From the form on the website. Message them on WhatsApp and keep the status up to date.</p></div>
         <div id="applications"><p class="empty">Loading…</p></div>
@@ -819,11 +840,49 @@ async function settings() {
       $("button", box).onclick = () => navigator.clipboard.writeText(url).then(() => toast(`Link for ${email} copied`));
     });
   if ($("#applications")) loadApplications();
+  if ($("#adminshops")) loadAdminShops();
   $("#rzpform").onsubmit = guard(async (e) => {
     e.preventDefault();
     await api("/payments/razorpay", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });
     toast("Razorpay connected");
     render();
+  });
+}
+
+async function loadAdminShops() {
+  const box = $("#adminshops");
+  let data;
+  try {
+    data = await api("/admin/shops");
+  } catch (err) {
+    box.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
+    return;
+  }
+  const { shops, plans } = data;
+  if (!shops.length) {
+    box.innerHTML = `<p class="empty">No shops yet.</p>`;
+    return;
+  }
+  const n = (v) => Number(v).toLocaleString("en-IN");
+  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Owner</th><th>Assistant</th><th>Conversations</th><th>Plan</th></tr></thead><tbody>
+    ${shops.map((s) => {
+      const pct = s.limit ? Math.round((s.used / s.limit) * 100) : null;
+      const tone = pct >= 100 ? "needs" : pct >= 80 ? "review" : "";
+      return `<tr>
+        <td><b>${esc(s.name)}</b>${s.instagram ? `<div class="muted small">@${esc(s.instagram)}</div>` : ""}</td>
+        <td class="small">${esc(s.email || "–")}</td>
+        <td><span class="pill">${s.bot_enabled ? "On" : "Off"}</span></td>
+        <td>${n(s.used)}${s.limit ? ` <span class="muted small">/ ${n(s.limit)}</span> <span class="pill ${tone}">${pct}%</span>` : ""}</td>
+        <td><select data-shop="${s.id}"><option value="">Trial / none</option>${plans.map((p) => `<option value="${p.id}"${p.id === s.plan ? " selected" : ""}>${esc(p.label)} (${n(p.limit)})</option>`).join("")}</select></td>
+      </tr>`;
+    }).join("")}
+  </tbody></table></div>`;
+  box.querySelectorAll("select[data-shop]").forEach((sel) => {
+    sel.onchange = guard(async () => {
+      await api(`/admin/shops/${sel.dataset.shop}/plan`, { method: "POST", body: { plan: sel.value || null } });
+      toast(sel.value ? `Plan set to ${sel.selectedOptions[0].textContent}` : "Plan cleared");
+      loadAdminShops();
+    });
   });
 }
 

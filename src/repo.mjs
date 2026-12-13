@@ -276,3 +276,47 @@ export const saveApplication = (db, a) =>
 export const listApplications = (db) => db.query("select * from applications order by created_at desc limit 500");
 export const setApplicationStatus = (db, id, status) =>
   db.one("update applications set status = $2, updated_at = now() where id = $1 returning *", [id, status]);
+
+// ── plans and monthly usage ───────────────────────────────────
+// A "conversation" is one customer chatting within 24 hours: a customer message
+// starts a new one when that customer hadn't written for more than 24 hours.
+// Months follow India time. Test-chat messages don't count.
+export const PLANS = {
+  founding: { label: "Founding", limit: 1000 },
+  starter: { label: "Starter", limit: 1000 },
+  growth: { label: "Growth", limit: 3000 },
+};
+const MONTH_START = "date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'";
+const USAGE_SQL = (where) => `
+  with m as (
+    select m.shop_id, m.created_at,
+           lag(m.created_at) over (partition by m.conversation_id order by m.created_at) as prev
+    from messages m join conversations c on c.id = m.conversation_id
+    where m.sender = 'customer' and c.channel = 'instagram'
+      and m.created_at >= ${MONTH_START} - interval '24 hours' ${where}
+  )
+  select shop_id, count(*)::int as used from m
+  where created_at >= ${MONTH_START} and (prev is null or created_at - prev > interval '24 hours')
+  group by shop_id`;
+export const currentMonth = async (db) => (await db.one("select to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM') as m")).m;
+
+export async function usage(db, shop) {
+  const row = await db.one(USAGE_SQL("and m.shop_id = $1"), [shop.id]);
+  const plan = PLANS[shop.plan] || null;
+  return { plan: shop.plan || null, plan_label: plan ? plan.label : null, limit: plan ? plan.limit : null, used: row ? row.used : 0 };
+}
+export async function listShopsWithUsage(db) {
+  const shops = await db.query(
+    `select s.id, s.name, s.plan, s.bot_enabled, s.created_at, u.email, i.username as instagram
+     from shops s
+     left join lateral (select us.email from shop_members sm join users us on us.id = sm.user_id where sm.shop_id = s.id order by (sm.role = 'owner') desc limit 1) u on true
+     left join instagram_accounts i on i.shop_id = s.id
+     order by s.created_at desc limit 500`,
+  );
+  const used = new Map((await db.query(USAGE_SQL(""))).map((r) => [r.shop_id, r.used]));
+  return shops.map((s) => ({ ...s, used: used.get(s.id) || 0, limit: PLANS[s.plan] ? PLANS[s.plan].limit : null }));
+}
+export const setShopPlan = (db, shopId, plan) => db.one("update shops set plan = $2 where id = $1 returning id, plan", [shopId, plan]);
+// Returns true the first time a threshold is reached this month.
+export const markUsageAlert = async (db, shopId, month, threshold) =>
+  !!(await db.one("insert into usage_alerts (shop_id, month, threshold) values ($1,$2,$3) on conflict do nothing returning shop_id", [shopId, month, threshold]));

@@ -243,3 +243,14 @@ dialog::backdrop { background: rgba(20, 20, 22, .35); }
 #preview .ok { color: var(--green-ink); font-weight: 500; margin: 10px 0 0; }
 #preview .problems { margin: 8px 0 0; padding-left: 18px; color: var(--amber-ink); }
 .scroll-x { overflow-x: auto; }
+.usage { margin-bottom: 14px; }
+.usage .row { align-items: center; }
+.usage-line { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; }
+.usage-num { font-size: 22px; font-weight: 600; }
+.meter { height: 8px; border-radius: 99px; background: var(--line-2, #eef0f2); overflow: hidden; margin: 8px 0 10px; }
+.meter i { display: block; height: 100%; border-radius: 99px; background: var(--green); }
+.usage.near .meter i { background: #f2b230; }
+.usage.over .meter i { background: #e5484d; }
+.usage.near .usage-num { color: var(--amber-ink); }
+.usage.over .usage-num { color: var(--red-ink); }
+.usage p { margin: 0; }

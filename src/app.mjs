@@ -293,6 +293,20 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       return send(res, 200, { url: `${publicUrl}/app/#reset=${token}`, email: target.email, expires_hours: 24 });
     }
 
+    if (path.startsWith("/admin/shops")) {
+      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
+      if (path === "/admin/shops" && method === "GET")
+        return send(res, 200, { shops: await repo.listShopsWithUsage(db), plans: Object.entries(repo.PLANS).map(([id, p]) => ({ id, ...p })) });
+      if ((m = path.match(/^\/admin\/shops\/([0-9a-f-]{36})\/plan$/)) && method === "POST") {
+        const b = await jsonBody(req);
+        const plan = b.plan ? String(b.plan) : null;
+        if (plan && !repo.PLANS[plan]) throw fail(400, "Unknown plan");
+        const row = await repo.setShopPlan(db, m[1], plan);
+        if (!row) throw fail(404, "Not found");
+        emit(m[1], "settings");
+        return send(res, 200, { shop: row });
+      }
+    }
     if (path.startsWith("/admin/applications")) {
       if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
       if (path === "/admin/applications" && method === "GET") return send(res, 200, { applications: await repo.listApplications(db), statuses: repo.APPLICATION_STATUSES });
@@ -317,7 +331,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       return send(res, 200, { shop: await shopView(updated) });
     }
 
-    if (path === "/stats" && method === "GET") return send(res, 200, await repo.stats(db, sid));
+    if (path === "/stats" && method === "GET") return send(res, 200, { ...(await repo.stats(db, sid)), usage: await repo.usage(db, shop) });
 
     // products
     if (path === "/products" && method === "GET") return send(res, 200, { products: await repo.listProducts(db, sid) });
@@ -517,6 +531,26 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       }
     }
   }
+  // Tell a shop once a month when it reaches 80% and 100% of its plan's conversations.
+  // Shopkeep never stops replying; going over is a conversation about the plan.
+  async function checkUsage() {
+    const month = await repo.currentMonth(db);
+    for (const s of await repo.listShopsWithUsage(db)) {
+      if (!s.limit) continue;
+      const plan = repo.PLANS[s.plan].label;
+      const n = (v) => v.toLocaleString("en-IN");
+      if (s.used >= s.limit && (await repo.markUsageAlert(db, s.id, month, 100))) {
+        await repo.markUsageAlert(db, s.id, month, 80);
+        await repo.addAlert(db, s.id, { kind: "system", title: `You've reached this month's ${n(s.limit)} conversations`, body: `${n(s.used)} so far on your ${plan} plan. Shopkeep keeps replying; we'll message you about the right plan for your shop.` });
+        log.log(`Usage: ${s.name} reached 100% of ${plan} (${s.used}/${s.limit})`);
+        emit(s.id, "alert");
+      } else if (s.used >= s.limit * 0.8 && (await repo.markUsageAlert(db, s.id, month, 80))) {
+        await repo.addAlert(db, s.id, { kind: "system", title: `You've used 80% of this month's conversations`, body: `${n(s.used)} of ${n(s.limit)} on your ${plan} plan. Shopkeep keeps replying even if you go over.` });
+        log.log(`Usage: ${s.name} reached 80% of ${plan} (${s.used}/${s.limit})`);
+        emit(s.id, "alert");
+      }
+    }
+  }
   const jobs = [];
   if (config.jobs !== false) {
     const every = (ms, fn) => {
@@ -526,11 +560,13 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     };
     every(5 * 60_000, () => inbox.sweepUnpaid());
     every(6 * 3600_000, refreshTokens);
+    every(60 * 60_000, checkUsage);
   }
 
   return {
     handle,
     inbox,
+    checkUsage,
     close: () => {
       jobs.forEach(clearInterval);
       clearInterval(hitsTimer);

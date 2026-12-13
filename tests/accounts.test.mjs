@@ -115,3 +115,60 @@ test("founding-spot form: validates, cleans up, updates repeats; only admins see
   assert.equal((await owner.post(`/api/v1/admin/applications/${list[0].id}`, { status: "contacted" })).status, 403);
   assert.equal((await admin.post(`/api/v1/admin/applications/${list[0].id}`, { status: "contacted" })).data.application.status, "contacted");
 });
+
+test("monthly conversations: one per customer per 24 hours; plans, admin and alerts", async () => {
+  const owner = client();
+  await owner.post("/api/v1/auth/signup", { email: "usage@shop.test", password: "usage password", shop_name: "Busy Shop" });
+  const shopId = (await owner.get("/api/v1/me")).data.shop.id;
+  const MS = "(date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')";
+  const conv = async (ext, channel = "instagram") =>
+    (await db.one("insert into conversations (shop_id, channel, external_id) values ($1, $2, $3) returning id", [shopId, channel, ext])).id;
+  const msg = (c, hours, sender = "customer") =>
+    db.query(`insert into messages (shop_id, conversation_id, direction, sender, created_at) values ($1, $2, $3, $4, ${MS} + ($5 || ' hours')::interval)`, [shopId, c, sender === "customer" ? "in" : "out", sender, String(hours)]);
+
+  const a = await conv("a");
+  await msg(a, 1); await msg(a, 1.5, "bot"); await msg(a, 2); await msg(a, 40); // two conversations
+  await msg(await conv("b"), 3);                                                // one
+  await msg(await conv("t", "test"), 3);                                        // test chat: none
+  const d = await conv("d");
+  await msg(d, -2); await msg(d, 5);                                             // started last month: none
+  const e = await conv("e");
+  await msg(e, -30); await msg(e, 1);                                            // new this month: one
+
+  let usage = (await owner.get("/api/v1/stats")).data.usage;
+  assert.deepEqual(usage, { plan: null, plan_label: null, limit: null, used: 4 });
+
+  const admin = client();
+  await admin.post("/api/v1/auth/login", { email: "admin@coge.test", password: "admin password" });
+  assert.equal((await owner.get("/api/v1/admin/shops")).status, 403);
+  assert.equal((await owner.post(`/api/v1/admin/shops/${shopId}/plan`, { plan: "growth" })).status, 403);
+  assert.equal((await admin.post(`/api/v1/admin/shops/${shopId}/plan`, { plan: "platinum" })).status, 400);
+  assert.equal((await admin.post(`/api/v1/admin/shops/${shopId}/plan`, { plan: "starter" })).status, 200);
+  const row = (await admin.get("/api/v1/admin/shops")).data.shops.find((s) => s.id === shopId);
+  assert.equal(row.used, 4);
+  assert.equal(row.limit, 1000);
+  assert.equal(row.email, "usage@shop.test");
+  usage = (await owner.get("/api/v1/stats")).data.usage;
+  assert.equal(usage.plan_label, "Starter");
+
+  // 800 customers → 80% alert, once
+  const bulk = async (from, count) => {
+    await db.query(`insert into conversations (shop_id, channel, external_id) select $1, 'instagram', 'bulk' || g from generate_series($2::int, $3::int) g`, [shopId, from, from + count - 1]);
+    await db.query(`insert into messages (shop_id, conversation_id, direction, sender, created_at)
+      select shop_id, id, 'in', 'customer', ${MS} + interval '6 hours' from conversations where shop_id = $1 and external_id like 'bulk%' and id not in (select conversation_id from messages)`, [shopId]);
+  };
+  await bulk(1, 796);
+  const alerts = async () => (await owner.get("/api/v1/alerts")).data.alerts.filter((x) => /conversations/.test(x.title));
+  await app.checkUsage();
+  assert.equal((await alerts()).length, 1);
+  assert.match((await alerts())[0].title, /80%/);
+  await app.checkUsage();
+  assert.equal((await alerts()).length, 1, "not repeated");
+
+  await bulk(797, 200);
+  await app.checkUsage();
+  const all = await alerts();
+  assert.equal(all.length, 2);
+  assert.match(all[0].title, /reached this month's 1,000/);
+  assert.equal((await owner.get("/api/v1/stats")).data.usage.used, 1000);
+});

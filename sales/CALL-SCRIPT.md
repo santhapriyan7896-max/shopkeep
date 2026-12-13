@@ -136,6 +136,7 @@ Plans already set up in Razorpay → Subscriptions → Plans:
 5. WhatsApp them the link: "Here's your Shopkeep subscription. Approve it once in your UPI app and it renews monthly. First charge on [date]."
 6. They approve the UPI AutoPay mandate once; Razorpay charges every month after that.
 7. In the lead tracker, set "Paying from" and the plan.
+8. In the Shopkeep app, Settings → **Admin: shops, plans and usage**, set their plan. Their Home screen then shows "X of 1,000 conversations", and they get an alert at 80% and 100%.
 
 Plans can't be edited in Razorpay. To change a price, create a new plan; existing subscriptions keep theirs.
 
