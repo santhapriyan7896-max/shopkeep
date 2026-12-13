@@ -103,6 +103,7 @@ async function startProduct() {
         igVerifyToken: process.env.IG_VERIFY_TOKEN,
         igApiVersion: process.env.GRAPH_API_VERSION || process.env.IG_API_VERSION || "v27.0",
         signupCode: process.env.SIGNUP_CODE || "",
+        adminEmails: process.env.ADMIN_EMAILS || "",
       },
     });
     console.log(`Owner app: on (${db.kind === "postgres" ? "Supabase / Postgres" : "local database in .data/"}, AI ${ai ? `${ai.provider} · ${ai.model}` : "off"}, Instagram ${unifiedLogin ? (process.env.META_CONFIG_ID ? "configured (Unified login)" : "not configured") : "configured (Instagram login)"})`);
@@ -452,9 +453,26 @@ const SECURITY_HEADERS = {
   "X-Frame-Options": "SAMEORIGIN", // our own pages embed each other; nobody else may
 };
 
+// With a custom domain in PUBLIC_URL, people who open the old *.onrender.com address
+// are sent there. Webhooks, the API, OAuth and health checks still answer on both.
+const CANONICAL = (() => {
+  try {
+    const u = new URL(process.env.PUBLIC_URL || "");
+    return u.hostname.endsWith(".onrender.com") || u.hostname === "localhost" ? null : u;
+  } catch {
+    return null;
+  }
+})();
+const isPage = (p) => !/^\/(api|webhooks|auth|healthz)(\/|$)/.test(p);
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  const host = String(req.headers.host || "").toLowerCase();
+  if (CANONICAL && host.endsWith(".onrender.com") && (req.method === "GET" || req.method === "HEAD") && isPage(url.pathname)) {
+    res.writeHead(301, { Location: CANONICAL.origin + url.pathname + url.search });
+    return res.end();
+  }
   try {
     if (url.pathname === "/healthz") {
       // ?db=1 also touches the database: a daily ping keeps a free Supabase project from pausing.

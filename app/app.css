@@ -59,6 +59,11 @@ textarea { resize: vertical; min-height: 70px; }
 .auth-card h1 { margin-bottom: 16px; }
 .auth-card form { display: grid; gap: 12px; }
 .auth-switch { margin: 16px 0 0; font-size: 13px; color: var(--ink-3); }
+#forgot-wrap { margin-top: 6px; }
+.auth-help { margin: 10px 0 0; font-size: 13px; color: var(--ink-2); background: var(--line-2); border-radius: 10px; padding: 10px 12px; }
+.auth-card + .auth-card { margin-top: 0; }
+::placeholder { color: #a6abb3; opacity: 1; }
+.nav .short { display: none; }
 
 /* shell */
 .shell { display: grid; grid-template-columns: 228px 1fr; min-height: 100%; }
@@ -214,8 +219,10 @@ dialog::backdrop { background: rgba(20, 20, 22, .35); }
   .shell { grid-template-columns: 1fr; }
   .side { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; flex-direction: row; padding: 6px; z-index: 10; border-right: 0; border-top: 1px solid var(--line); }
   .side-brand, .side-foot { display: none; }
-  .nav { grid-auto-flow: column; width: 100%; overflow-x: auto; }
-  .nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 8px; position: relative; }
+  .nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; overflow-x: auto; }
+  .nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 2px; position: relative; white-space: nowrap; }
+  .nav .long { display: none; }
+  .nav .short { display: inline; }
   .nav em { position: absolute; top: 0; right: 4px; margin: 0; }
   .main { padding: 18px 14px 90px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -227,3 +234,11 @@ dialog::backdrop { background: rgba(20, 20, 22, .35); }
   .table .hide-sm { display: none; }
   .phone { max-width: none; height: 70vh; }
 }
+
+/* import from sheet */
+.dlg.import { max-width: 620px; }
+.dlg.import .file { display: block; margin: 12px 0 8px; font-weight: 500; }
+.dlg.import .file input { display: block; margin-top: 6px; }
+.dlg.import textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+#preview .ok { color: var(--green-ink); font-weight: 500; margin: 10px 0 0; }
+#preview .problems { margin: 8px 0 0; padding-left: 18px; color: var(--amber-ink); }

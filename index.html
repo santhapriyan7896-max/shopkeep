@@ -4,7 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shopkeep — the sales assistant for shops that sell in DMs</title>
-  <meta name="description" content="Shopkeep replies to every Instagram DM in seconds, takes orders and UPI payments, checks addresses, and sends you a summary on WhatsApp." />
+  <meta name="description" content="Shopkeep replies to every Instagram DM in seconds, takes orders and UPI payments, checks addresses, and keeps every order, enquiry and complaint in one place. Made in India by CoGe." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Shopkeep sells in your DMs while you sleep" />
+  <meta property="og:description" content="An AI sales assistant for Instagram shops: replies in seconds, takes orders and UPI payments, day and night." />
+  <meta property="og:image" content="https://shopkeep.cogestudio.me/assets/shopkeep-app-icon-1024.png" />
+  <meta name="theme-color" content="#111112" />
   <link rel="icon" href="shopkeep-logo.svg" />
   <link rel="stylesheet" href="landing.css" />
 </head>
@@ -17,24 +22,31 @@
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
     </nav>
+    <a class="signin" href="/app/">Sign in</a>
     <a class="btn go sm" href="#contact">Book a demo</a>
   </header>
 
   <main id="top">
     <!-- hero -->
     <section class="hero">
-      <img class="hero-mark reveal" src="shopkeep-logo.svg" alt="" />
-      <h1 class="reveal">Shopkeep sells in your DMs<br />while you sleep</h1>
-      <p class="lead reveal">Replies to every Instagram DM in seconds, takes orders and UPI payments, checks addresses, and sends you a summary on WhatsApp every morning.</p>
+      <div class="glow" aria-hidden="true"></div>
+      <p class="badge reveal"><span class="dot"></span>Now live on Instagram · Built on Meta's official API</p>
+      <h1 class="reveal">Shopkeep sells in your DMs<br /><span class="grad">while you sleep</span></h1>
+      <p class="lead reveal">Replies to every Instagram DM in seconds, takes orders and UPI payments, checks addresses, and has everything ready for you in the morning.</p>
       <div class="cta reveal">
-        <a class="btn go" href="#contact">Book a demo</a>
-        <a class="btn" href="#film">Watch the 2-minute film</a>
+        <a class="btn go lg" href="#contact">Book a free demo</a>
+        <a class="btn lg" href="#demo">Try it yourself</a>
       </div>
+      <ul class="trust reveal">
+        <li>Official Meta login</li>
+        <li>Money goes straight to you</li>
+        <li>English &amp; Tanglish</li>
+      </ul>
     </section>
 
     <!-- live demo -->
-    <section class="demo reveal">
-      <div class="demo-head"><span class="chip">Live demo</span><span>You're the customer. Type a question, or tap the camera to share a post.</span></div>
+    <section id="demo" class="demo reveal">
+      <div class="demo-head"><span class="chip live">Live demo</span><span>You're the customer. Type a question, or tap the camera to share a post.</span></div>
       <div class="demo-frame"><iframe src="demo.html?theme=dark" title="Shopkeep live demo" loading="lazy"></iframe></div>
     </section>
 
@@ -45,7 +57,7 @@
       <div class="stats">
         <div class="stat"><b>24/7</b><span>Every DM answered, day and night</span></div>
         <div class="stat"><b>&lt; 10 s</b><span>To reply with price, sizes and stock</span></div>
-        <div class="stat"><b>1</b><span>WhatsApp summary when you wake up</span></div>
+        <div class="stat"><b>0%</b><span>Commission. Payments go to your own account</span></div>
       </div>
     </section>
 
@@ -72,7 +84,7 @@
         <div class="copy">
           <span class="chip">Orders &amp; payments</span>
           <h3>Takes orders and UPI payments</h3>
-          <p>A payment link opens right inside Instagram. Paid orders confirm themselves. Cash-on-delivery orders wait for your OK.</p>
+          <p>A payment link opens right inside Instagram. Paid orders confirm themselves. Cash-on-delivery orders wait for your OK. The money goes straight to your own Razorpay account.</p>
         </div>
         <div class="visual">
           <div class="pay">
@@ -87,7 +99,7 @@
         <div class="copy">
           <span class="chip">Checks</span>
           <h3>Checks every phone number and address</h3>
-          <p>Ten-digit mobile numbers, real pincodes, the city matching the pincode, a door number. Verified with India Post before anything ships.</p>
+          <p>Ten-digit mobile numbers, real pincodes, the city matching the pincode, a door number. Checked with India Post before anything ships.</p>
         </div>
         <div class="visual">
           <ul class="checks">
@@ -103,18 +115,17 @@
       <article class="split flip reveal">
         <div class="copy">
           <span class="chip">Your morning</span>
-          <h3>Your night, summarised on WhatsApp</h3>
-          <p>New orders, team-kit enquiries and complaints arrive as alerts. At 9 AM you get one message with everything that happened.</p>
+          <h3>Your night, ready when you wake up</h3>
+          <p>New orders, payments, team-kit enquiries and complaints wait for you on your Shopkeep home screen, with the chats that need a person on top. WhatsApp alerts are coming soon.</p>
         </div>
         <div class="visual">
-          <div class="wa">
+          <div class="morning">
             <b>Good morning ☀️</b>
-            <span>Last night (10:30 PM – 9 AM):</span>
-            <span>• 13 customer messages answered</span>
-            <span>• 1 paid order – ₹1,049 received</span>
-            <span>• 1 COD order to review – ₹1,019</span>
-            <span>• 1 team kit enquiry – call Arun</span>
-            <small>9:00 AM</small>
+            <span class="m-sub">While you were away</span>
+            <div class="m-row"><em class="green">Paid</em><span>AW33-1042 · Real Madrid · L</span><strong>₹1,049</strong></div>
+            <div class="m-row"><em class="amber">COD</em><span>AW33-1043 · Ferrari F1 · M</span><strong>₹1,019</strong></div>
+            <div class="m-row"><em class="blue">Lead</em><span>Kovai Strikers FC · 15 kits</span><strong>Call</strong></div>
+            <div class="m-foot">13 chats answered · 1 needs you</div>
           </div>
         </div>
       </article>
@@ -123,7 +134,7 @@
         <div class="copy">
           <span class="chip">Dashboard</span>
           <h3>One place for orders, leads and complaints</h3>
-          <p>Confirm COD orders in one tap and the customer is told on Instagram. Team-kit enquiries are tracked from first message to won.</p>
+          <p>Confirm COD orders in one tap and the customer is told on Instagram. Mark them shipped with a tracking number and the customer gets that too. Team-kit enquiries are tracked from first message to won.</p>
         </div>
         <div class="visual">
           <div class="dash">
@@ -137,66 +148,88 @@
 
     <!-- how it works -->
     <section id="how" class="how reveal">
-      <h2>Live in a week</h2>
+      <p class="kicker">How it works</p>
+      <h2>Live in a day</h2>
       <div class="steps">
         <div class="step"><span>1</span><h4>Connect Instagram</h4><p>Through Meta's official login. We never ask for your password.</p></div>
-        <div class="step"><span>2</span><h4>Add your catalog</h4><p>Products, prices and sizes in a simple sheet your team keeps up to date.</p></div>
-        <div class="step"><span>3</span><h4>Go live tonight</h4><p>Shopkeep answers after hours; your team takes over in the morning.</p></div>
+        <div class="step"><span>2</span><h4>Add your catalogue</h4><p>Type in your products, or import the sheet your team already keeps (Google Sheets or Excel).</p></div>
+        <div class="step"><span>3</span><h4>Go live tonight</h4><p>Shopkeep answers after hours; your team takes over in the morning, and it steps aside when they reply.</p></div>
       </div>
     </section>
 
     <!-- film -->
     <section id="film" class="film reveal">
       <h2>See it with a real shop</h2>
-      <p class="dim">A night at Activewear33, Coimbatore. 2 minutes.</p>
-      <video controls preload="metadata" poster="" src="video/activewear33-pitch-eric.mp4"></video>
+      <p class="dim">A night at Activewear33, Coimbatore. A 2-minute concept film.</p>
+      <video controls preload="metadata" src="video/activewear33-pitch-eric.mp4"></video>
     </section>
 
     <!-- pricing -->
     <section id="pricing" class="pricing reveal">
+      <p class="kicker">Pricing</p>
       <h2>Simple monthly pricing</h2>
       <div class="plan">
         <div>
           <h4>Shopkeep for one shop</h4>
           <p class="price">From ₹2,999<span>/month</span></p>
-          <p class="dim">Plus a one-time setup. AI replies, payments, checks and alerts included.</p>
+          <p class="dim">Plus a one-time setup, where we load your catalogue and tune the replies with you.</p>
         </div>
         <ul>
           <li>Unlimited Instagram DMs</li>
           <li>UPI payment links and COD review</li>
           <li>Phone and address checks</li>
-          <li>WhatsApp alerts and morning summary</li>
-          <li>Owner dashboard</li>
+          <li>Order, enquiry and complaint alerts</li>
+          <li>Owner dashboard on phone and laptop</li>
         </ul>
-        <a class="btn go" href="#contact">Book a demo</a>
+        <a class="btn go" href="#contact">Book a free demo</a>
       </div>
     </section>
 
     <!-- FAQ -->
     <section id="faq" class="faq reveal">
       <h2>Questions</h2>
-      <details><summary>Does it pretend to be a person?</summary><p>No. It talks like your staff, but if anyone asks, it says it's your shop's after-hours assistant and that your team is back at 9 AM.</p></details>
-      <details><summary>Is my Instagram account safe?</summary><p>Shopkeep connects through Meta's official Instagram Messaging API, the same way large brands do. You log in with Meta; we never see your password.</p></details>
-      <details><summary>What if it doesn't know the answer?</summary><p>It says so, flags the chat for you, and you get a WhatsApp alert. It never invents prices or products.</p></details>
+      <details><summary>Does it pretend to be a person?</summary><p>No. It talks like your staff, but if anyone asks, it says it's your shop's assistant and that your team can take over.</p></details>
+      <details><summary>Is my Instagram account safe?</summary><p>Shopkeep connects through Meta's official Instagram Messaging API, reviewed and approved by Meta. You log in with Meta; we never see your password, and you can disconnect any time.</p></details>
+      <details><summary>What if it doesn't know the answer?</summary><p>It says so, flags the chat as needing you, and it shows up at the top of your Shopkeep inbox. It never invents prices or products.</p></details>
+      <details><summary>What happens when my staff reply?</summary><p>The assistant stops replying in that chat, so your team and the bot never talk over each other.</p></details>
       <details><summary>Which languages does it speak?</summary><p>English and Tamil written in English letters (Tanglish) out of the box. More can be added.</p></details>
-      <details><summary>How do payments work?</summary><p>UPI payment links through your own payment-gateway account. Money goes straight to you; paid orders confirm automatically.</p></details>
+      <details><summary>How do payments work?</summary><p>UPI payment links through your own Razorpay account. Money goes straight to you, we take no commission, and paid orders confirm automatically.</p></details>
     </section>
 
     <!-- contact -->
     <section id="contact" class="final reveal">
+      <div class="glow" aria-hidden="true"></div>
       <img src="shopkeep-logo.svg" alt="" />
       <h2>Stop losing orders at night</h2>
-      <p class="dim">Book a 15-minute demo. We'll show it working with your own products.</p>
-      <a class="btn go" href="mailto:hello@example.com?subject=Shopkeep%20demo">Book a demo</a>
+      <p class="dim">Book a free 15-minute demo. We'll show it working with your own products.</p>
+      <a class="btn go lg" data-whatsapp href="mailto:cogepvt@gmail.com?subject=Shopkeep%20demo">Book on WhatsApp</a>
+      <p class="alt">or email <a href="mailto:cogepvt@gmail.com?subject=Shopkeep%20demo">cogepvt@gmail.com</a></p>
     </section>
   </main>
 
   <footer class="foot">
-    <span><img src="shopkeep-logo.svg" alt="" />Shopkeep</span>
-    <span>Made by <b>Team Coge</b></span>
+    <span class="foot-brand"><img src="shopkeep-logo.svg" alt="" />Shopkeep <em>by <a href="https://www.cogestudio.me">CoGe</a></em></span>
+    <nav>
+      <a href="/app/">Sign in</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="https://www.instagram.com/coge.in/">Instagram</a>
+      <a href="mailto:cogepvt@gmail.com">Contact</a>
+    </nav>
   </footer>
 
   <script>
+    // "Book a demo" opens a WhatsApp chat with this number (country code, no +). Empty = email instead.
+    const WHATSAPP = "";
+    if (WHATSAPP) {
+      const text = encodeURIComponent("Hi CoGe, I'd like a Shopkeep demo for my shop.");
+      document.querySelectorAll("[data-whatsapp]").forEach((a) => {
+        a.href = `https://wa.me/${WHATSAPP}?text=${text}`;
+        a.target = "_blank";
+        a.rel = "noopener";
+      });
+    } else {
+      document.querySelectorAll("[data-whatsapp]").forEach((a) => (a.textContent = "Book a demo"));
+    }
     // fade sections in as they scroll into view
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.12 });
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));

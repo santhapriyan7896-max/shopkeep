@@ -11,6 +11,7 @@
 //   /webhooks/razorpay/<shopId>    Razorpay webhook (per shop, own secret)
 
 import { EventEmitter } from "node:events";
+import { createHash } from "node:crypto";
 import { makeCrypto, hashPassword, checkPassword, hmacMatches } from "./crypto.mjs";
 import { makeInstagram, parseWebhook } from "./instagram.mjs";
 import { makeRazorpay } from "./razorpay.mjs";
@@ -47,8 +48,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     }
     return Buffer.concat(chunks);
   }
-  async function jsonBody(req) {
-    const raw = await rawBody(req, 200_000);
+  async function jsonBody(req, limit = 200_000) {
+    const raw = await rawBody(req, limit);
     try {
       return raw.length ? JSON.parse(raw.toString("utf8")) : {};
     } catch {
@@ -80,9 +81,19 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     const m = String(req.headers.cookie || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
     return m ? m[1] : null;
   }
+  // A short fingerprint of the password hash goes into login cookies and reset links:
+  // changing the password signs out other devices and makes old reset links useless.
+  const passwordStamp = (hash) => createHash("sha256").update(String(hash)).digest("base64url").slice(0, 12);
+  const sessionCookie = (user, hash) => cookieHeader(crypto.sign({ uid: user.id, pv: passwordStamp(hash) }, SESSION_DAYS * 86400), SESSION_DAYS * 86400);
+  const adminEmails = new Set(String(config.adminEmails || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean));
+
   async function session(req) {
     const data = crypto.verify(readCookie(req));
     if (!data || !data.uid) return null;
+    if (data.pv) {
+      const auth = await repo.getUserAuth(db, data.uid);
+      if (!auth || passwordStamp(auth.password_hash) !== data.pv) return null;
+    }
     const user = await repo.getUser(db, data.uid);
     if (!user) return null;
     const shop = await repo.shopForUser(db, user.id);
@@ -211,15 +222,28 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       const shopName = String(b.shop_name || "").trim().slice(0, 80);
       if (!shopName) throw fail(400, "Enter your shop's name");
       if (await repo.findUserByEmail(db, email)) throw fail(409, "An account with this email already exists");
-      const { user } = await repo.createAccount(db, { email, passwordHash: await hashPassword(b.password), name: String(b.name || "").slice(0, 80), shopName });
-      return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(crypto.sign({ uid: user.id }, SESSION_DAYS * 86400), SESSION_DAYS * 86400) });
+      const passwordHash = await hashPassword(b.password);
+      const { user } = await repo.createAccount(db, { email, passwordHash, name: String(b.name || "").slice(0, 80), shopName });
+      return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, passwordHash) });
     }
     if (path === "/auth/login" && method === "POST") {
       if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
       const b = await jsonBody(req);
       const user = await repo.findUserByEmail(db, b.email || "");
       if (!user || !(await checkPassword(b.password || "", user.password_hash))) throw fail(401, "Email or password is wrong");
-      return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(crypto.sign({ uid: user.id }, SESSION_DAYS * 86400), SESSION_DAYS * 86400) });
+      return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, user.password_hash) });
+    }
+    // Reset link made by an admin (Settings → Admin) and sent to the owner.
+    if (path === "/auth/reset" && method === "POST") {
+      if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
+      const b = await jsonBody(req);
+      const data = crypto.verify(b.token);
+      const auth = data && data.reset ? await repo.getUserAuth(db, data.reset) : null;
+      if (!auth || passwordStamp(auth.password_hash) !== data.pv) throw fail(400, "This reset link has expired or was already used. Ask for a new one.");
+      if (String(b.password || "").length < 8) throw fail(400, "Password needs at least 8 characters");
+      const passwordHash = await hashPassword(b.password);
+      await repo.setPassword(db, auth.id, passwordHash);
+      return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(auth, passwordHash) });
     }
     if (path === "/auth/logout" && method === "POST") return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader("", 0) });
     if (path === "/config" && method === "GET")
@@ -231,8 +255,27 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     const sid = shop.id;
     let m;
 
+    if (path === "/auth/password" && method === "POST") {
+      if (limited(req, "password", 10)) throw fail(429, "Too many attempts, wait a minute");
+      const b = await jsonBody(req);
+      const auth = await repo.getUserAuth(db, user.id);
+      if (!(await checkPassword(b.current_password || "", auth.password_hash))) throw fail(400, "Your current password is wrong");
+      if (String(b.new_password || "").length < 8) throw fail(400, "New password needs at least 8 characters");
+      const passwordHash = await hashPassword(b.new_password);
+      await repo.setPassword(db, user.id, passwordHash);
+      return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, passwordHash) });
+    }
+    if (path === "/admin/reset-link" && method === "POST") {
+      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
+      const b = await jsonBody(req);
+      const target = await repo.findUserByEmail(db, b.email || "");
+      if (!target) throw fail(404, "No account with that email");
+      const token = crypto.sign({ reset: target.id, pv: passwordStamp(target.password_hash) }, 24 * 3600);
+      return send(res, 200, { url: `${publicUrl}/app/#reset=${token}`, email: target.email, expires_hours: 24 });
+    }
+
     if (path === "/me" && method === "GET")
-      return send(res, 200, { user, shop: await shopView(shop), ai: ai ? { provider: ai.provider, model: ai.model } : null, instagram_available: ig.configured, instagram_mode: ig.mode });
+      return send(res, 200, { user: { ...user, is_admin: adminEmails.has(user.email) }, shop: await shopView(shop), ai: ai ? { provider: ai.provider, model: ai.model } : null, instagram_available: ig.configured, instagram_mode: ig.mode });
 
     if (path === "/shop" && method === "PUT") {
       const b = await jsonBody(req);
@@ -248,6 +291,24 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     // products
     if (path === "/products" && method === "GET") return send(res, 200, { products: await repo.listProducts(db, sid) });
     if (path === "/products" && method === "POST") return send(res, 200, { product: await repo.saveProduct(db, sid, null, await jsonBody(req)) });
+    // From a sheet: a product whose name already exists is updated, others are added.
+    if (path === "/products/import" && method === "POST") {
+      const rows = (await jsonBody(req, 2_000_000)).products;
+      if (!Array.isArray(rows) || !rows.length) throw fail(400, "No products to import");
+      if (rows.length > 1000) throw fail(400, "Import at most 1000 products at a time");
+      const existing = new Map((await repo.listProducts(db, sid)).map((p) => [p.name.trim().toLowerCase(), p]));
+      let added = 0, updated = 0;
+      for (const row of rows) {
+        const name = String(row?.name || "").trim();
+        if (!name) continue;
+        const old = existing.get(name.toLowerCase());
+        const saved = await repo.saveProduct(db, sid, old ? old.id : null, { ...(old || {}), ...row });
+        existing.set(name.toLowerCase(), saved);
+        old ? updated++ : added++;
+      }
+      emit(sid, "products");
+      return send(res, 200, { added, updated });
+    }
     if ((m = path.match(/^\/products\/([0-9a-f-]{36})$/))) {
       if (method === "PUT") {
         const p = await repo.saveProduct(db, sid, m[1], await jsonBody(req));

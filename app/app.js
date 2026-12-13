@@ -2,6 +2,8 @@
 // Screens: Home, Inbox, Orders, Products, Enquiries, Test chat, Settings (hash routes).
 // Everything a customer typed is escaped before it touches the page.
 
+import { parseTable, rowsToProducts, productsToCsv, TEMPLATE_ROWS } from "./sheet.js";
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -84,6 +86,40 @@ function setAuthMode(isSignup) {
   $$("[data-signup]").forEach((el) => (el.hidden = !isSignup || (el.hasAttribute("data-code") && !(state.config && state.config.signup_code_required))));
   $("#auth-form [name=password]").autocomplete = isSignup ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
+  $("#forgot-wrap").hidden = isSignup;
+  $("#forgot-help").hidden = true;
+}
+$("#forgot").onclick = (e) => {
+  e.preventDefault();
+  $("#forgot-help").hidden = !$("#forgot-help").hidden;
+};
+
+// Reset link from an admin: /app/#reset=<token>
+function showReset(token) {
+  $("#shell").hidden = true;
+  $("#auth").hidden = false;
+  $(".auth-card").hidden = true;
+  $("#reset-card").hidden = false;
+  $("#reset-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    $("#reset-error").textContent = "";
+    if (f.password !== f.again) return ($("#reset-error").textContent = "The two passwords don't match");
+    const btn = $("button", e.target);
+    btn.disabled = true;
+    try {
+      await api("/auth/reset", { method: "POST", body: { token, password: f.password } });
+      history.replaceState(null, "", "/app/#home");
+      $("#reset-card").hidden = true;
+      $(".auth-card").hidden = false;
+      toast("Password saved");
+      await start();
+    } catch (err) {
+      $("#reset-error").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  };
 }
 $("#auth-switch").onclick = (e) => {
   e.preventDefault();
@@ -112,6 +148,8 @@ $("#logout").onclick = guard(async () => {
 
 // ── start & routing ───────────────────────────────────────────
 async function start() {
+  const reset = location.hash.match(/^#reset=([\w.-]+)$/);
+  if (reset) return showReset(reset[1]);
   state.config = await fetch("/api/v1/config").then((r) => r.json()).catch(() => ({}));
   try {
     state.me = await api("/me");
@@ -383,7 +421,7 @@ async function verifyPin(btn) {
 async function products() {
   const { products } = await api("/products");
   view.innerHTML = `
-    <div class="page-head"><h1 class="grow">Products</h1><button class="btn primary" id="add">Add product</button></div>
+    <div class="page-head"><h1 class="grow">Products</h1>${products.length ? `<button class="btn" id="export">Download sheet</button>` : ""}<button class="btn" id="import">Import from sheet</button><button class="btn primary" id="add">Add product</button></div>
     ${products.length ? `<div class="prod-grid">${products.map((p) => `
       <div class="card prod" data-id="${p.id}">
         <div class="row"><h3 class="grow">${esc(p.name)}</h3>${p.active ? "" : `<span class="pill">Hidden</span>`}</div>
@@ -393,7 +431,65 @@ async function products() {
       </div>`).join("")}</div>`
       : `<div class="card"><p class="empty">Add what you sell, with prices and stock per size. The assistant only ever quotes what's here.</p></div>`}`;
   $("#add").onclick = () => productDialog(null);
+  $("#import").onclick = () => importDialog(products);
+  if ($("#export")) $("#export").onclick = () => downloadCsv(`${state.me.shop.name} products.csv`, productsToCsv(products));
   $$(".prod").forEach((el) => (el.onclick = () => productDialog(products.find((p) => p.id === el.dataset.id))));
+}
+
+function downloadCsv(filename, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" }));
+  a.download = filename.replace(/[\\/:*?"<>|]/g, "");
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function importDialog(current) {
+  const d = $("#dialog");
+  const known = new Set(current.map((p) => p.name.trim().toLowerCase()));
+  let ready = [];
+  d.innerHTML = `<div class="dlg import">
+    <h2>Import products from a sheet</h2>
+    <p class="muted small">One product per row, with a heading row. Columns: <b>name</b>, <b>price</b>, and optionally category, sizes, description, other words, personalisation price, instagram posts, show.
+      Prices like <span class="mono">599</span> or <span class="mono">fan 599; player 899</span>. Sizes with stock like <span class="mono">S 5; M 3; L 0</span>.
+      <button type="button" class="link" id="tpl">Download a sample sheet</button></p>
+    <ol class="how small">
+      <li>Google Sheets: <b>File → Download → Comma-separated values (.csv)</b>, then choose the file below. Or select the cells (with the heading row), copy, and paste below.</li>
+      <li>Excel: <b>File → Save as → CSV</b>, then choose the file.</li>
+    </ol>
+    <label class="file">Choose a .csv file<input type="file" id="csvfile" accept=".csv,.tsv,.txt,text/csv"></label>
+    <textarea id="csvpaste" rows="5" placeholder="…or paste the cells here"></textarea>
+    <div id="preview" class="muted small"></div>
+    <div class="dlg-foot"><span class="grow"></span><button type="button" class="btn" id="icancel">Cancel</button><button type="button" class="btn primary" id="igo" disabled>Import</button></div>
+  </div>`;
+  const show = (text) => {
+    const { products, problems } = rowsToProducts(parseTable(text));
+    ready = products;
+    const fresh = products.filter((p) => !known.has(p.name.trim().toLowerCase())).length;
+    $("#preview", d).innerHTML = (products.length
+      ? `<p class="ok">✓ ${products.length} product${products.length === 1 ? "" : "s"} ready: ${fresh} new, ${products.length - fresh} to update (same name).</p>`
+      : "") + (problems.length ? `<ul class="problems">${problems.slice(0, 12).map((x) => `<li>${esc(x)}</li>`).join("")}${problems.length > 12 ? `<li>…and ${problems.length - 12} more</li>` : ""}</ul>` : "");
+    $("#igo", d).disabled = !products.length;
+  };
+  $("#tpl", d).onclick = () => downloadCsv("shopkeep-products-sample.csv", productsToCsv(TEMPLATE_ROWS));
+  $("#csvfile", d).onchange = async (e) => {
+    const file = e.target.files[0];
+    if (file) show(await file.text());
+  };
+  $("#csvpaste", d).oninput = (e) => show(e.target.value);
+  $("#icancel", d).onclick = () => d.close();
+  $("#igo", d).onclick = guard(async () => {
+    $("#igo", d).disabled = true;
+    try {
+      const { added, updated } = await api("/products/import", { method: "POST", body: { products: ready } });
+      d.close();
+      toast(`Imported: ${added} added, ${updated} updated`);
+      render();
+    } finally {
+      $("#igo", d).disabled = false;
+    }
+  });
+  d.showModal();
 }
 
 function productDialog(p) {
@@ -587,8 +683,8 @@ async function settings() {
         <h2>Shop details</h2><p class="muted small" style="margin:4px 0 0">The assistant answers only from what's written here and in Products.</p>
         <div class="form-grid">
           <label>Shop name<input name="__name" value="${esc(s.name)}" required></label>
-          ${f("handle", "Instagram handle", { ph: "activewear.33" })}
-          ${f("location", "City / area", { ph: "Coimbatore, Tamil Nadu" })}
+          ${f("handle", "Instagram handle", { ph: "e.g. yourshop" })}
+          ${f("location", "City / area", { ph: "e.g. Gandhipuram, Coimbatore" })}
           ${f("phone", "Shop phone", { ph: "+91 …" })}
           ${f("about", "About the shop", { area: true, full: true, ph: "What you sell, what you're known for" })}
           ${f("address", "Store address", { full: true, ph: "Leave empty if online only" })}
@@ -634,6 +730,24 @@ async function settings() {
           <div style="align-self:end"><button class="btn primary">${s.payments ? "Update keys" : "Save keys"}</button></div>
         </form>
       </section>
+
+      <section class="card pad"><h2>Your account</h2>
+        <p class="muted small" style="margin:4px 0 0">Signed in as <b>${esc(state.me.user.email)}</b>. Changing the password signs you out on other devices.</p>
+        <form id="pwform" class="form-grid">
+          <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+          <label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"><span class="hint">At least 8 characters</span></label>
+          <div style="align-self:end"><button class="btn primary">Change password</button></div>
+        </form>
+      </section>
+
+      ${state.me.user.is_admin ? `<section class="card pad"><h2>Admin: password reset link</h2>
+        <p class="muted small" style="margin:4px 0 0">For a shop owner who forgot their password. Make a link, check it's really them, and send it on WhatsApp. It works once, for 24 hours.</p>
+        <form id="resetlinkform" class="row" style="margin-top:10px">
+          <input name="email" type="email" class="grow" placeholder="owner's account email" required>
+          <button class="btn primary">Make link</button>
+        </form>
+        <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div>
+      </section>` : ""}
     </div>`;
 
   $("#bot").onchange = guard(async (e) => {
@@ -685,6 +799,21 @@ async function settings() {
     toast("Saved");
     render();
   });
+  $("#pwform").onsubmit = guard(async (e) => {
+    e.preventDefault();
+    await api("/auth/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+    e.target.reset();
+    toast("Password changed");
+  });
+  if ($("#resetlinkform"))
+    $("#resetlinkform").onsubmit = guard(async (e) => {
+      e.preventDefault();
+      const { url, email } = await api("/admin/reset-link", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+      const box = $("#resetlink");
+      box.hidden = false;
+      $("input", box).value = url;
+      $("button", box).onclick = () => navigator.clipboard.writeText(url).then(() => toast(`Link for ${email} copied`));
+    });
   $("#rzpform").onsubmit = guard(async (e) => {
     e.preventDefault();
     await api("/payments/razorpay", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });

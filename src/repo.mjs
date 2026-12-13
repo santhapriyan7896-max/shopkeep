@@ -6,6 +6,8 @@ const J = (v) => JSON.stringify(v ?? null);
 // ── users & shops ─────────────────────────────────────────────
 export const findUserByEmail = (db, email) => db.one("select * from users where email = $1", [String(email).trim().toLowerCase()]);
 export const getUser = (db, id) => db.one("select id, email, name, created_at from users where id = $1", [id]);
+export const getUserAuth = (db, id) => db.one("select id, email, password_hash from users where id = $1", [id]);
+export const setPassword = (db, id, passwordHash) => db.query("update users set password_hash = $2 where id = $1", [id, passwordHash]);
 
 export async function createAccount(db, { email, passwordHash, name, shopName }) {
   return db.tx(async (t) => {
