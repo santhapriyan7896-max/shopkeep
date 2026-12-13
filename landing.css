@@ -70,12 +70,13 @@ h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.02em; margin: 0; }
 .statement { max-width: 1180px; margin: 140px auto 0; padding: 0 24px; text-align: center; }
 .kicker { color: var(--accent); font-weight: 500; margin: 0 0 16px; }
 .statement h2 { font-size: clamp(32px, 4.4vw, 56px); line-height: 1.1; text-wrap: balance; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 48px auto 0; max-width: 900px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 20px 48px; margin: 52px auto 0; text-align: left; }
 .step, .visual, .plan, details { background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
-.stat { padding: 26px 24px; text-align: center; }
-.stat + .stat { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08); }
-.stat b { display: block; font-size: 40px; font-weight: 600; letter-spacing: -0.03em; color: var(--accent); line-height: 1.1; margin-bottom: 6px; }
-.stat span { color: var(--muted); font-size: 15px; }
+.stat { display: flex; align-items: center; gap: 14px; }
+.stat i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: rgba(46, 212, 122, 0.12); }
+.stat svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.stat b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+.stat span { color: var(--muted); font-size: 14.5px; }
 
 /* features */
 .features { max-width: 1180px; margin: 120px auto 0; padding: 0 24px; display: grid; gap: 28px; }
@@ -180,8 +181,8 @@ details p { color: var(--muted); line-height: 1.6; margin: 14px 0 0; }
   .foot { flex-direction: column; gap: 16px; padding: 28px 20px; }
   .split, .split.flip { grid-template-columns: 1fr; gap: 24px; }
   .split.flip .copy { order: 0; }
-  .stats, .steps { grid-template-columns: 1fr; }
-  .stat + .stat { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+  .steps { grid-template-columns: 1fr; }
+  .stats { flex-direction: column; align-items: flex-start; width: fit-content; }
   .plan { grid-template-columns: 1fr; }
   .demo-frame { height: 720px; }
   .visual { min-height: 320px; padding: 24px; border-radius: 32px; }

@@ -115,7 +115,7 @@ const PITCH = {
     reel: {
       0: ["1:13 AM", "A customer shares your reel and asks “Price??”"],
       1: ["Seconds later", "Price, sizes and offers, answered instantly"],
-      2: ["In their language", "Replies in Tanglish when the customer does"],
+      2: ["Sizes", "Checks stock and asks the next question"],
       4: ["More per order", "Suggests name & number printing (+₹150)"],
       6: ["Checked", "Phone number and pincode verified before booking"],
       8: ["UPI", "The payment link opens right inside Instagram"],
@@ -228,7 +228,7 @@ const PITCH = {
 
     // 2 · A customer buys at 1 AM (UPI, confirmed automatically)
     $("brandbar").classList.add("on");
-    mark("demo", "Shared reel, Price??, Tanglish reply, UPI payment");
+    mark("demo", "Shared reel, Price??, UPI payment");
     cue("impact");
     await P.SKDemo.run("reel");
     await sleep(2200);

@@ -20,11 +20,11 @@ globalThis.SK_SCENARIOS = [
     label: "Shared reel + \"Price??\"",
     steps: [
       { share: "fb-realmadrid", text: "Price??" },
-      { text: "L iruka" },
+      { text: "L size available?" },
       { text: "player version" },
-      { text: "name and number venum" },
+      { text: "can you add name and number" },
       { text: "mbappe 10" },
-      { text: "ok book pannunga" },
+      { text: "ok book it" },
       { text: "Priya, 9876500000, 4/21 Anna Nagar, Madurai 625020" },
       { text: "gpay" },
       { pay: "Google Pay" },
@@ -43,11 +43,11 @@ globalThis.SK_SCENARIOS = [
     ],
   },
   {
-    id: "tanglish",
-    label: "Tanglish, 4 questions in 1",
+    id: "multi",
+    label: "4 questions in 1",
     steps: [
-      { text: "anna argentina jersey iruka? XL size. evlo? cod available ah" },
-      { text: "player version venum anna" },
+      { text: "hi do you have argentina jersey in XL? how much? is cod available" },
+      { text: "player version please" },
     ],
   },
   {

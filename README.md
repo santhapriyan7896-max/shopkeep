@@ -6,7 +6,7 @@ Live site and demo: https://shopkeep-j2d1.onrender.com
 
 ## What it does
 
-- **Answers DMs.** Price, sizes, stock, COD, delivery time, store address. It replies in the customer's language (English or light Tanglish) and waits a few seconds so two or three messages in a row get one answer.
+- **Answers DMs.** Price, sizes, stock, COD, delivery time, store address. It replies in the customer's language (simple English, or the same language mix they write in) and waits a few seconds so two or three messages in a row get one answer.
 - **Takes orders.** Collects size, name, phone and address, then books the order through a tool call.
 - **Collects payment.** UPI orders get a Razorpay payment link inside the chat. A signed Razorpay webhook confirms the order and DMs the customer. COD orders wait for the owner to confirm.
 - **Checks addresses.** 10-digit mobile starting 6-9, a real pincode, the city matching the pincode, a door number. The customer is asked to fix only the part that's wrong.

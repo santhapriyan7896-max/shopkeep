@@ -1,364 +1,364 @@
 {
-  "duration": 129.185,
+  "duration": 129.587,
   "marks": [
     {
-      "t": 0.146,
+      "t": 0.196,
       "key": "intro",
       "label": "11:47 PM, someone wants to buy"
     },
     {
-      "t": 4.512,
+      "t": 4.524,
       "key": "story",
       "label": "A story many shops post"
     },
     {
-      "t": 10.658,
+      "t": 10.67,
       "key": "posts",
       "label": "DM for price"
     },
     {
-      "t": 16.601,
+      "t": 16.619,
       "key": "lost",
       "label": "By 9 AM they've bought elsewhere"
     },
     {
-      "t": 21.706,
+      "t": 21.725,
       "key": "whatif",
       "label": "Meet Shopkeep"
     },
     {
-      "t": 27.455,
+      "t": 27.468,
       "key": "demo",
-      "label": "Shared reel, Price??, Tanglish reply, UPI payment"
+      "label": "Shared reel, Price??, UPI payment"
     },
     {
-      "t": 27.97,
+      "t": 27.973,
       "key": "step:reel:0",
       "label": "step:reel:0"
     },
     {
-      "t": 33.149,
+      "t": 33.087,
       "key": "step:reel:1",
       "label": "step:reel:1"
     },
     {
-      "t": 36.854,
+      "t": 37.139,
       "key": "step:reel:2",
       "label": "step:reel:2"
     },
     {
-      "t": 39.891,
+      "t": 40.327,
       "key": "step:reel:3",
       "label": "step:reel:3"
     },
     {
-      "t": 43.419,
+      "t": 44.071,
       "key": "step:reel:4",
       "label": "step:reel:4"
     },
     {
-      "t": 47.35,
+      "t": 48.015,
       "key": "step:reel:5",
       "label": "step:reel:5"
     },
     {
-      "t": 50.586,
+      "t": 51.214,
       "key": "step:reel:6",
       "label": "step:reel:6"
     },
     {
-      "t": 54.667,
+      "t": 55.419,
       "key": "step:reel:7",
       "label": "step:reel:7"
     },
     {
-      "t": 58.416,
+      "t": 59.39,
       "key": "step:reel:8",
       "label": "step:reel:8"
     },
     {
-      "t": 69.875,
+      "t": 70.924,
       "key": "team",
       "label": "Team kit enquiry becomes a lead"
     },
     {
-      "t": 70.382,
+      "t": 71.432,
       "key": "step:team:0",
       "label": "step:team:0"
     },
     {
-      "t": 75.482,
+      "t": 76.431,
       "key": "step:team:1",
       "label": "step:team:1"
     },
     {
-      "t": 78.912,
+      "t": 79.82,
       "key": "step:team:2",
       "label": "step:team:2"
     },
     {
-      "t": 82.384,
+      "t": 82.901,
       "key": "step:team:3",
       "label": "step:team:3"
     },
     {
-      "t": 88.955,
+      "t": 89.431,
       "key": "morning",
       "label": "9 AM summary"
     },
     {
-      "t": 93.79,
+      "t": 94.266,
       "key": "dashboard",
       "label": "COD order checked and confirmed"
     },
     {
-      "t": 109.175,
+      "t": 109.634,
       "key": "close",
       "label": "What it does"
     },
     {
-      "t": 115.037,
+      "t": 115.467,
       "key": "product",
       "label": "What it is"
     },
     {
-      "t": 120.791,
+      "t": 121.193,
       "key": "brand",
       "label": "Made by CoGe"
     },
     {
-      "t": 128.585,
+      "t": 128.987,
       "key": "end",
       "label": "End"
     }
   ],
   "cues": [
     {
-      "t": 0.146,
+      "t": 0.196,
       "kind": "swell"
     },
     {
-      "t": 4.512,
+      "t": 4.524,
       "kind": "whoosh"
     },
     {
-      "t": 10.658,
+      "t": 10.671,
       "kind": "impact"
     },
     {
-      "t": 16.601,
+      "t": 16.619,
       "kind": "whoosh"
     },
     {
-      "t": 21.706,
+      "t": 21.725,
       "kind": "riser"
     },
     {
-      "t": 26.75,
+      "t": 26.766,
       "kind": "whooshOut"
     },
     {
-      "t": 27.455,
+      "t": 27.468,
       "kind": "impact"
     },
     {
-      "t": 29.138,
+      "t": 29.162,
       "kind": "send"
     },
     {
-      "t": 31.011,
+      "t": 30.956,
       "kind": "recv"
     },
     {
-      "t": 31.852,
+      "t": 31.822,
       "kind": "recv"
     },
     {
-      "t": 32.333,
+      "t": 32.275,
       "kind": "recv"
     },
     {
-      "t": 33.596,
+      "t": 33.778,
       "kind": "send"
     },
     {
-      "t": 35.275,
+      "t": 35.61,
       "kind": "recv"
     },
     {
-      "t": 36.039,
+      "t": 36.323,
       "kind": "recv"
     },
     {
-      "t": 37.435,
+      "t": 37.827,
       "kind": "send"
     },
     {
-      "t": 39.078,
+      "t": 39.505,
       "kind": "recv"
     },
     {
-      "t": 40.614,
+      "t": 41.338,
       "kind": "send"
     },
     {
-      "t": 42.602,
+      "t": 43.261,
       "kind": "recv"
     },
     {
-      "t": 43.92,
+      "t": 44.617,
       "kind": "send"
     },
     {
-      "t": 45.718,
+      "t": 46.375,
       "kind": "recv"
     },
     {
-      "t": 46.543,
+      "t": 47.198,
       "kind": "recv"
     },
     {
-      "t": 47.981,
+      "t": 48.611,
       "kind": "send"
     },
     {
-      "t": 49.769,
+      "t": 50.411,
       "kind": "recv"
     },
     {
-      "t": 51.9,
+      "t": 52.774,
       "kind": "send"
     },
     {
-      "t": 53.856,
+      "t": 54.599,
       "kind": "recv"
     },
     {
-      "t": 55.066,
+      "t": 55.841,
       "kind": "send"
     },
     {
-      "t": 56.772,
+      "t": 57.709,
       "kind": "recv"
     },
     {
-      "t": 57.571,
+      "t": 58.555,
       "kind": "recv"
     },
     {
-      "t": 57.584,
+      "t": 58.565,
       "kind": "recv"
     },
     {
-      "t": 58.871,
+      "t": 59.848,
       "kind": "tap"
     },
     {
-      "t": 59.021,
+      "t": 60.005,
       "kind": "sheet"
     },
     {
-      "t": 60.332,
+      "t": 61.311,
       "kind": "tap"
     },
     {
-      "t": 62.741,
+      "t": 63.725,
       "kind": "success"
     },
     {
-      "t": 65.548,
+      "t": 66.532,
       "kind": "recv"
     },
     {
-      "t": 66.431,
+      "t": 67.482,
       "kind": "recv"
     },
     {
-      "t": 66.461,
+      "t": 67.5,
       "kind": "ding"
     },
     {
-      "t": 72.244,
+      "t": 73.238,
       "kind": "send"
     },
     {
-      "t": 73.923,
+      "t": 74.882,
       "kind": "recv"
     },
     {
-      "t": 74.662,
+      "t": 75.616,
       "kind": "recv"
     },
     {
-      "t": 76.433,
+      "t": 77.306,
       "kind": "send"
     },
     {
-      "t": 78.098,
+      "t": 79.008,
       "kind": "recv"
     },
     {
-      "t": 79.725,
+      "t": 80.507,
       "kind": "send"
     },
     {
-      "t": 81.573,
+      "t": 82.095,
       "kind": "recv"
     },
     {
-      "t": 83.255,
+      "t": 83.675,
       "kind": "send"
     },
     {
-      "t": 85.187,
+      "t": 85.64,
       "kind": "recv"
     },
     {
-      "t": 85.933,
+      "t": 86.377,
       "kind": "recv"
     },
     {
-      "t": 85.948,
+      "t": 86.403,
       "kind": "ding"
     },
     {
-      "t": 88.955,
+      "t": 89.431,
       "kind": "swell"
     },
     {
-      "t": 88.966,
+      "t": 89.443,
       "kind": "ding"
     },
     {
-      "t": 93.79,
+      "t": 94.266,
       "kind": "whoosh"
     },
     {
-      "t": 97.799,
+      "t": 98.276,
       "kind": "tap"
     },
     {
-      "t": 101.472,
+      "t": 101.931,
       "kind": "tap"
     },
     {
-      "t": 105.116,
+      "t": 105.573,
       "kind": "tap"
     },
     {
-      "t": 105.486,
+      "t": 105.943,
       "kind": "success"
     },
     {
-      "t": 109.175,
+      "t": 109.634,
       "kind": "whoosh"
     },
     {
-      "t": 115.037,
+      "t": 115.467,
       "kind": "whoosh"
     },
     {
-      "t": 120.791,
+      "t": 121.193,
       "kind": "impact"
     }
   ]

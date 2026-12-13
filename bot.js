@@ -183,8 +183,10 @@
     const events = [];
     const raw = (input && input.text) || "";
     const t = normalize(raw);
-    if (TANGLISH.test(t)) s.tanglish = true;
-    const addrM = t.match(/\b(anna|bro|sir|machan)\b/);
+    // Addresses ("Anna Nagar", 10-digit phone) say nothing about how the customer talks
+    const looksLikeAddress = /\d{6}/.test(t) || /\d{10}/.test(t.replace(/[\s-]/g, ""));
+    if (!looksLikeAddress && TANGLISH.test(t)) s.tanglish = true;
+    const addrM = looksLikeAddress ? null : t.match(/\b(anna|bro|sir|machan)\b/);
     if (addrM) s.addr = addrM[1] === "machan" ? "bro" : addrM[1];
     const tg = s.tanglish;
     const a = s.addr ? " " + s.addr : "";

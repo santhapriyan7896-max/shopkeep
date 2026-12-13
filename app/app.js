@@ -693,7 +693,7 @@ async function settings() {
         </div>
         <h2 style="margin-top:22px">Delivery &amp; payment</h2>
         <div class="form-grid">
-          ${f("delivery_time", "Delivery time", { ph: "2–3 days in Tamil Nadu, 4–6 days elsewhere" })}
+          ${f("delivery_time", "Delivery time", { ph: "2–3 days in your state, 4–6 days elsewhere" })}
           ${f("delivery_fee", "Delivery fee (₹)", { type: "number" })}
           ${f("free_delivery_above", "Free delivery above (₹)", { type: "number", hint: "0 = never free" })}
           ${f("cod_fee", "COD fee (₹)", { type: "number" })}
