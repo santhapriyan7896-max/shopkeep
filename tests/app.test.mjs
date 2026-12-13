@@ -30,6 +30,8 @@ async function fakeFetch(url, opts = {}) {
   if (u.pathname.endsWith("/me/subscribed_apps")) return json({ success: true });
   if (u.pathname.endsWith("/me/messages")) return json({ recipient_id: CUSTOMER, message_id: "mid.out." + outbound.length });
   if (u.pathname.endsWith(`/${CUSTOMER}`)) return json({ name: "Arun K", username: "arun.k" });
+  if (u.host === "api.razorpay.com" && (opts.method || "GET") === "GET")
+    return Buffer.from(String(opts.headers.Authorization).split(" ")[1], "base64").toString().startsWith("rzp_test_bad:") ? json({ error: { description: "auth" } }, 401) : json({ items: [] });
   if (u.host === "api.razorpay.com") {
     linkSeq++;
     return json({ id: `plink_${linkSeq}`, short_url: `https://rzp.io/i/test${linkSeq}` });
@@ -303,6 +305,10 @@ test("our own echoes are ignored; a staff reply from the Instagram app pauses th
 });
 
 test("UPI order with Razorpay: pay link button, signed webhook confirms, customer told", async () => {
+  const wrong = await owner.put("/api/v1/payments/razorpay", { key_id: "rzp_test_bad", key_secret: "nope" });
+  assert.equal(wrong.status, 400);
+  assert.match(wrong.data.error, /didn't accept/);
+  assert.equal((await owner.get("/api/v1/me")).data.shop.payments, null, "wrong keys aren't saved");
   const keys = await owner.put("/api/v1/payments/razorpay", { key_id: "rzp_test_abc123", key_secret: "sec", webhook_secret: "hook-secret" });
   assert.equal(keys.status, 200);
   assert.equal(keys.data.shop.payments.test_mode, true);
@@ -315,7 +321,7 @@ test("UPI order with Razorpay: pay link button, signed webhook confirms, custome
   const num = confirm.message.text.match(/TEST-\d+/)[0];
   assert.equal(pay.message.attachment.payload.buttons[0].url, "https://rzp.io/i/test1");
   assert.equal(pay.message.attachment.payload.buttons[0].title, "Pay ₹969");
-  const rzpCall = outbound.find((o) => o.url.includes("razorpay"));
+  const rzpCall = outbound.find((o) => o.url.includes("razorpay") && o.method === "POST");
   assert.equal(rzpCall.body.amount, 96900);
   assert.equal(rzpCall.body.reference_id, num);
 
@@ -393,4 +399,15 @@ test("stats", async () => {
   const s = (await owner.get("/api/v1/stats")).data;
   assert.ok(s.orders_24h >= 4);
   assert.ok(s.revenue_24h >= 969);
+});
+
+test("Razorpay without a webhook secret uses the one Shopkeep made for the shop", async () => {
+  const me = (await owner.get("/api/v1/me")).data.shop;
+  assert.match(me.urls.razorpay_webhook_secret, /^sk_[\w-]{24}$/);
+  assert.equal((await owner.put("/api/v1/payments/razorpay", { key_id: "rzp_test_abc123", key_secret: "sec" })).status, 200);
+  const hook = new URL(me.urls.razorpay_webhook).pathname;
+  const raw = JSON.stringify({ event: "payment_link.created", payload: {} });
+  const sign = (secret) => crypto.createHmac("sha256", secret).update(raw).digest("hex");
+  assert.equal((await fetch(base + hook, { method: "POST", headers: { "X-Razorpay-Signature": sign("hook-secret") }, body: raw })).status, 400, "the old secret no longer works");
+  assert.equal((await fetch(base + hook, { method: "POST", headers: { "X-Razorpay-Signature": sign(me.urls.razorpay_webhook_secret) }, body: raw })).status, 200);
 });

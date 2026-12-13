@@ -11,7 +11,7 @@
 //   /webhooks/razorpay/<shopId>    Razorpay webhook (per shop, own secret)
 
 import { EventEmitter } from "node:events";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { makeCrypto, hashPassword, checkPassword, hmacMatches } from "./crypto.mjs";
 import { makeInstagram, parseWebhook } from "./instagram.mjs";
 import { makeRazorpay } from "./razorpay.mjs";
@@ -100,6 +100,9 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     return shop ? { user, shop } : null;
   }
 
+  // A webhook secret made for each shop, so owners copy it into Razorpay instead of inventing one.
+  const webhookSecretFor = (shopId) => "sk_" + createHmac("sha256", String(config.appSecret)).update(`razorpay-webhook:${shopId}`).digest("base64url").slice(0, 24);
+
   async function shopView(shop) {
     const acct = await repo.getInstagram(db, shop.id);
     const pay = await repo.getPaymentAccount(db, shop.id);
@@ -113,7 +116,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         ? { connected: true, username: acct.username, account_id: acct.ig_user_id, expires_at: acct.token_expires_at }
         : { connected: false, needs_account_id: !!shop.pending_ig_token_enc },
       payments: pay ? { provider: "razorpay", key_id: pay.key_id, test_mode: pay.key_id.startsWith("rzp_test_") } : null,
-      urls: { razorpay_webhook: `${publicUrl}/webhooks/razorpay/${shop.id}` },
+      urls: { razorpay_webhook: `${publicUrl}/webhooks/razorpay/${shop.id}`, razorpay_webhook_secret: webhookSecretFor(shop.id) },
     };
   }
 
@@ -177,11 +180,11 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   }
 
   async function instagramCallback(req, res, url) {
+    const state = crypto.verify(url.searchParams.get("state"));
     const back = (q) => {
-      res.writeHead(302, { Location: `/app/#settings?${q}` });
+      res.writeHead(302, { Location: `/app/#${state && state.ret === "setup" ? "setup/instagram" : "settings"}?${q}` });
       res.end();
     };
-    const state = crypto.verify(url.searchParams.get("state"));
     const s = await session(req);
     if (!state || !s || s.shop.id !== state.shop) return back("ig=error&reason=" + encodeURIComponent("Sign in again and retry"));
     if (url.searchParams.get("error")) return back("ig=cancelled");
@@ -443,7 +446,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     // Instagram
     if (path === "/instagram/connect" && method === "POST") {
       if (!ig.configured) throw fail(503, "Instagram isn't set up on this server yet (META_APP_ID / META_APP_SECRET / META_CONFIG_ID)");
-      return send(res, 200, { url: ig.authUrl(crypto.sign({ shop: sid, uid: user.id }, 15 * 60)) });
+      const b = await jsonBody(req);
+      return send(res, 200, { url: ig.authUrl(crypto.sign({ shop: sid, uid: user.id, ...(b.return_to === "setup" ? { ret: "setup" } : {}) }, 15 * 60)) });
     }
     if (path === "/instagram/account" && method === "POST") {
       const fresh = await repo.getShop(db, sid);
@@ -472,9 +476,10 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       const b = await jsonBody(req);
       const keyId = String(b.key_id || "").trim();
       const keySecret = String(b.key_secret || "").trim();
-      const hookSecret = String(b.webhook_secret || "").trim();
-      if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(keyId)) throw fail(400, "Key ID looks like rzp_test_… or rzp_live_…");
-      if (!keySecret || !hookSecret) throw fail(400, "Enter the key secret and the webhook secret");
+      const hookSecret = String(b.webhook_secret || "").trim() || webhookSecretFor(sid);
+      if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(keyId)) throw fail(400, "The key ID starts with rzp_live_ (or rzp_test_ for test keys)");
+      if (!keySecret) throw fail(400, "Paste the key secret too");
+      await rzp.checkKeys({ keyId, keySecret });
       await repo.savePaymentAccount(db, sid, { keyId, keySecretEnc: crypto.encrypt(keySecret), webhookSecretEnc: crypto.encrypt(hookSecret) });
       emit(sid, "settings");
       return send(res, 200, { shop: await shopView(shop) });

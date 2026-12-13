@@ -131,6 +131,7 @@ $("#auth-form").onsubmit = async (e) => {
   $("#auth-submit").disabled = true;
   try {
     await api(signup ? "/auth/signup" : "/auth/login", { method: "POST", body: f });
+    if (signup) history.replaceState(null, "", "#setup");
     e.target.reset();
     await start();
   } catch (err) {
@@ -225,13 +226,14 @@ async function refreshBadges() {
 async function home() {
   const [stats, { alerts }, { products }] = await Promise.all([api("/stats"), api("/alerts"), api("/products")]);
   const s = state.me.shop;
+  const d = setupDone(s, products.length);
   const steps = [
-    { done: products.length > 0, label: "Add your products and prices", href: "#products" },
-    { done: !!(s.settings.delivery_time && (s.settings.address || s.settings.about)), label: "Fill in shop details and policies", href: "#settings" },
+    { done: d.instagram, label: "Connect your Instagram account", href: "#setup/instagram" },
+    { done: d.products, label: "Add your products and prices", href: "#setup/products" },
+    { done: d.shop, label: "Answer a few questions about your shop", href: "#setup/shop" },
+    { done: d.payments, label: "Set up payments (UPI ID)", href: "#setup/payments" },
     { done: false, label: "Try your assistant in the test chat", href: "#test", optional: true },
-    { done: !!s.payments || !!s.settings.upi_id, label: "Set up UPI payments", href: "#settings" },
-    { done: s.instagram.connected, label: "Connect your Instagram account", href: "#settings" },
-    { done: s.bot_enabled, label: "Turn on the assistant", href: "#settings" },
+    { done: d.golive, label: "Turn on the assistant", href: "#setup/golive" },
   ];
   const left = steps.filter((x) => !x.done && !x.optional).length;
   view.innerHTML = `
@@ -246,7 +248,7 @@ async function home() {
     ${usageCard(stats.usage)}
     <div class="two">
       <section class="card pad">
-        <h2>${left ? `Get set up · ${left} step${left > 1 ? "s" : ""} left` : "You're all set"}</h2>
+        <div class="row"><h2 class="grow">${left ? `Get set up · ${left} step${left > 1 ? "s" : ""} left` : "You're all set"}</h2>${left ? `<a class="btn primary sm" href="#setup">Continue setup</a>` : ""}</div>
         <ol class="steps">${steps.map((x) => `<li class="${x.done ? "done" : ""}"><span class="tick">${x.done ? "✓" : ""}</span><span class="label">${esc(x.label)}</span><a class="btn sm" href="${x.href}">${x.done ? "Edit" : "Open"}</a></li>`).join("")}</ol>
       </section>
       <section class="card pad">
@@ -717,7 +719,7 @@ async function settings() {
           <div class="full"><label>Payment methods</label><div class="checks">
             <label><input type="checkbox" name="pay_upi" ${st.payments.upi ? "checked" : ""}> UPI (paid before shipping)</label>
             <label><input type="checkbox" name="pay_cod" ${st.payments.cod ? "checked" : ""}> Cash on delivery</label></div></div>
-          ${f("upi_id", "UPI ID for manual payments", { ph: "shopname@okaxis", hint: "Used only if Razorpay isn't connected below" })}
+          ${f("upi_id", "Your UPI ID", { ph: "shopname@okaxis", hint: "Sent for UPI orders when Razorpay isn't connected" })}
           ${f("returns_policy", "Returns / exchange", { area: true, ph: "Size exchange within 7 days if unused, with tags" })}
         </div>
         <h2 style="margin-top:22px">What the assistant should know</h2>
@@ -732,20 +734,8 @@ async function settings() {
         <div class="dlg-foot"><button class="btn primary">Save</button></div>
       </form>
 
-      <section class="card pad" id="pay"><h2>Razorpay (automatic UPI confirmation)</h2>
-        ${s.payments ? `<div class="row" style="margin-top:10px"><span class="pill on">Connected</span><span class="grow mono">${esc(s.payments.key_id)}</span>${s.payments.test_mode ? `<span class="pill needs">Test mode</span>` : ""}<button class="btn danger sm" id="rzp-off">Remove</button></div>` : ""}
-        <ol class="how small">
-          <li>In Razorpay, open <b>Account &amp; Settings → API Keys</b> and generate a key (test keys start with <span class="mono">rzp_test_</span>).</li>
-          <li>Open <b>Webhooks → Add new webhook</b>, paste this URL, pick a secret, and tick <b>payment_link.paid</b>:
-            <div class="copy"><input readonly value="${esc(s.urls.razorpay_webhook)}"><button type="button" class="btn sm" id="copyhook">Copy</button></div></li>
-          <li>Paste the key ID, key secret and webhook secret here.</li>
-        </ol>
-        <form id="rzpform" class="form-grid">
-          <label>Key ID<input name="key_id" placeholder="rzp_test_…" required value="${esc(s.payments?.key_id || "")}"></label>
-          <label>Key secret<input name="key_secret" type="password" required autocomplete="off"></label>
-          <label>Webhook secret<input name="webhook_secret" type="password" required autocomplete="off"></label>
-          <div style="align-self:end"><button class="btn primary">${s.payments ? "Update keys" : "Save keys"}</button></div>
-        </form>
+      <section class="card pad" id="pay"><h2>Razorpay <span class="muted small" style="font-weight:400">(optional: confirm UPI payments automatically)</span></h2>
+        ${razorpayBlock(s)}
       </section>
 
       <section class="card pad"><h2>Your account</h2>
@@ -807,12 +797,7 @@ async function settings() {
     await api("/instagram/disconnect", { method: "POST" });
     render();
   });
-  if ($("#rzp-off")) $("#rzp-off").onclick = guard(async () => {
-    if (!(await confirmDlg("Remove Razorpay keys?", "UPI orders will use your UPI ID instead, and the team confirms payments by hand."))) return;
-    await api("/payments/razorpay", { method: "DELETE" });
-    render();
-  });
-  $("#copyhook").onclick = () => navigator.clipboard.writeText(s.urls.razorpay_webhook).then(() => toast("Copied"));
+  bindRazorpay(s);
   $("#shopform").onsubmit = guard(async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -841,12 +826,6 @@ async function settings() {
     });
   if ($("#applications")) loadApplications();
   if ($("#adminshops")) loadAdminShops();
-  $("#rzpform").onsubmit = guard(async (e) => {
-    e.preventDefault();
-    await api("/payments/razorpay", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });
-    toast("Razorpay connected");
-    render();
-  });
 }
 
 async function loadAdminShops() {
@@ -920,6 +899,209 @@ async function loadApplications() {
   });
 }
 
+
+// ── Setup wizard ──────────────────────────────────────────────
+// One question at a time for new shops: Instagram → products → shop basics →
+// payments → test and go live. Every step can be skipped and revisited.
+const SETUP_STEPS = [
+  { id: "instagram", label: "Instagram" },
+  { id: "products", label: "Products" },
+  { id: "shop", label: "Your shop" },
+  { id: "payments", label: "Payments" },
+  { id: "golive", label: "Go live" },
+];
+function setupDone(s, productCount) {
+  const st = s.settings;
+  return {
+    instagram: s.instagram.connected,
+    products: productCount > 0,
+    shop: !!(st.delivery_time && (st.address || st.about || st.location)),
+    payments: !!s.payments || !!st.upi_id || !!(st.payments && st.payments.cod && !st.payments.upi),
+    golive: s.bot_enabled,
+  };
+}
+
+async function setup() {
+  state.me = await api("/me");
+  paintShell();
+  const s = state.me.shop;
+  const st = s.settings;
+  const { products: list } = await api("/products");
+  const done = setupDone(s, list.length);
+  const q = new URLSearchParams(location.hash.split("?")[1] || "");
+  let step = SETUP_STEPS.findIndex((x) => x.id === state.param);
+  if (step < 0) step = Math.max(0, SETUP_STEPS.findIndex((x) => !done[x.id]));
+  const cur = SETUP_STEPS[step];
+  if (q.get("ig")) {
+    if (q.get("ig") === "connected") toast("Instagram connected");
+    if (q.get("ig") === "cancelled") toast("Instagram connection cancelled");
+    history.replaceState(null, "", `#setup/${cur.id}`);
+  }
+  const igError = q.get("ig") === "error" ? q.get("reason") || "Couldn't connect" : null;
+  const go = (i) => (location.hash = i >= SETUP_STEPS.length ? "#home" : `#setup/${SETUP_STEPS[i].id}`);
+  const n = (v) => esc(v ?? "");
+
+  let body = "";
+  let next = "Next";
+  if (cur.id === "instagram") {
+    body = `<h2>Connect your Instagram</h2>
+      <p class="muted">Shopkeep replies to DMs on your shop's Instagram. It uses Meta's official login: we never see your password, and you can disconnect anytime.</p>
+      ${s.instagram.connected
+        ? `<p class="wz-ok">✓ Connected as <b>@${n(s.instagram.username)}</b></p>`
+        : s.instagram.needs_account_id
+          ? `<p class="banner">Almost done: Meta needs to know which Instagram account to use. <a href="#settings">Finish this in Settings</a>.</p>`
+          : `${igError ? `<p class="banner">Couldn't connect: ${n(igError)}</p>` : ""}
+             <ol class="how">
+               <li>Your Instagram must be a <b>Business</b> or <b>Creator</b> account.</li>
+               <li>In the Instagram app: Settings → Messages and story replies → Message controls → Connected tools → turn on <b>Allow access to messages</b>.</li>
+               <li>Click the button and pick your shop's Instagram account.</li>
+             </ol>
+             ${state.me.instagram_available ? `<button class="btn primary" id="wz-ig">Connect Instagram</button>` : `<p class="muted small">Instagram isn't set up on this server yet.</p>`}`}`;
+  } else if (cur.id === "products") {
+    body = `<h2>Add your products</h2>
+      <p class="muted">The assistant only quotes prices and sizes you add here. The fastest way is a sheet: one row per product.</p>
+      <div class="row wz-actions"><button class="btn primary" id="wz-import">Import from a sheet</button><button class="btn" id="wz-add">Add one product</button></div>
+      ${list.length
+        ? `<p class="wz-ok">✓ ${list.length} product${list.length > 1 ? "s" : ""} added</p>
+           <ul class="wz-list">${list.slice(0, 6).map((p) => `<li>${esc(p.name)}</li>`).join("")}${list.length > 6 ? `<li class="muted">and ${list.length - 6} more</li>` : ""}</ul>`
+        : `<p class="muted small">Tip: in the import window you can download a sample sheet, fill it in Google Sheets or Excel, and upload it.</p>`}`;
+  } else if (cur.id === "shop") {
+    next = "Save and continue";
+    body = `<h2>About your shop</h2>
+      <p class="muted">A few answers customers ask about all the time. You can add more later in Settings.</p>
+      <form id="wz-form" class="form-grid">
+        <label>Shop name<input name="__name" value="${n(s.name)}" required></label>
+        <label>City / area<input name="location" value="${n(st.location)}" placeholder="e.g. Andheri West, Mumbai"></label>
+        <label class="full">What do you sell?<input name="about" value="${n(st.about)}" placeholder="e.g. Football jerseys, boots and team kits"></label>
+        <label class="full">How long does delivery take?<input name="delivery_time" value="${n(st.delivery_time)}" required placeholder="e.g. 2–3 days in your state, 4–6 days elsewhere"></label>
+        <label>Delivery fee (₹)<input name="delivery_fee" type="number" min="0" value="${n(st.delivery_fee)}"></label>
+        <label>Free delivery above (₹)<input name="free_delivery_above" type="number" min="0" value="${n(st.free_delivery_above)}"><span class="hint">0 = never free</span></label>
+        <label class="full">Returns or exchange<input name="returns_policy" value="${n(st.returns_policy)}" placeholder="e.g. Size exchange within 7 days if unused, with tags"></label>
+      </form>`;
+  } else if (cur.id === "payments") {
+    next = "Save and continue";
+    body = `<h2>How should customers pay?</h2>
+      <p class="muted">The money always goes straight to you. Shopkeep takes no commission.</p>
+      <form id="wz-form" class="form-grid">
+        <label class="full">Your UPI ID<input name="upi_id" value="${n(st.upi_id)}" placeholder="e.g. yourshop@okaxis" autocomplete="off"><span class="hint">The assistant sends this for UPI orders. You check your bank app and confirm the payment.</span></label>
+        <label class="full wz-check"><input type="checkbox" name="cod" ${st.payments && st.payments.cod ? "checked" : ""}> Also take cash on delivery</label>
+        <label>COD fee (₹)<input name="cod_fee" type="number" min="0" value="${n(st.cod_fee)}"><span class="hint">0 if you don't charge extra</span></label>
+      </form>
+      <details class="wz-more" ${s.payments ? "open" : ""}><summary>Confirm UPI payments automatically with Razorpay <span class="muted">(optional)</span></summary>
+        ${razorpayBlock(s)}
+      </details>`;
+  } else {
+    next = "Finish";
+    const items = [
+      [done.instagram, "Instagram connected", "instagram"],
+      [done.products, `${list.length} product${list.length === 1 ? "" : "s"} added`, "products"],
+      [done.shop, "Shop details filled in", "shop"],
+      [done.payments, "Payments set up", "payments"],
+    ];
+    const canGoLive = s.instagram.connected && state.me.ai;
+    body = `<h2>Test it, then go live</h2>
+      <ul class="wz-check-list">${items.map(([ok, label, id]) => `<li class="${ok ? "ok" : ""}"><span class="tick">${ok ? "✓" : ""}</span><span class="grow">${esc(label)}</span>${ok ? "" : `<a class="btn sm" href="#setup/${id}">Finish</a>`}</li>`).join("")}</ul>
+      <p class="muted">Ask the assistant a few questions the way your customers do, and check the answers.</p>
+      <div class="row wz-actions"><a class="btn" href="#test">Open the test chat</a></div>
+      <div class="row wz-live"><div class="grow"><b>Turn on the assistant</b><p class="muted small">${s.bot_enabled ? "It's replying to your Instagram DMs." : canGoLive ? "It starts replying to new Instagram DMs right away. You can turn it off anytime in Settings." : "Connect Instagram first."}</p></div>
+        <label class="switch"><input type="checkbox" id="wz-bot" ${s.bot_enabled ? "checked" : ""} ${canGoLive || s.bot_enabled ? "" : "disabled"}><span></span></label></div>`;
+  }
+
+  view.innerHTML = `
+    <div class="page-head"><h1 class="grow">Set up Shopkeep</h1><a class="btn sm" href="#home">Do this later</a></div>
+    <ol class="wz-steps">${SETUP_STEPS.map((x, i) => `<li class="${i === step ? "on" : ""} ${done[x.id] ? "done" : ""}"><a href="#setup/${x.id}"><span class="dot">${done[x.id] ? "✓" : i + 1}</span><span class="lbl">${x.label}</span></a></li>`).join("")}</ol>
+    <section class="card pad wz">
+      <p class="wz-count">Step ${step + 1} of ${SETUP_STEPS.length}</p>
+      ${body}
+      <div class="wz-foot">
+        ${step > 0 ? `<button class="btn" id="wz-back">Back</button>` : ""}
+        <span class="grow"></span>
+        ${step < SETUP_STEPS.length - 1 && !done[cur.id] ? `<button class="link" id="wz-skip">Skip for now</button>` : ""}
+        <button class="btn primary" id="wz-next">${next}</button>
+      </div>
+    </section>`;
+
+  if ($("#wz-back")) $("#wz-back").onclick = () => go(step - 1);
+  if ($("#wz-skip")) $("#wz-skip").onclick = () => go(step + 1);
+  if ($("#wz-ig")) $("#wz-ig").onclick = guard(async () => (location.href = (await api("/instagram/connect", { method: "POST", body: { return_to: "setup" } })).url));
+  if ($("#wz-import")) $("#wz-import").onclick = () => importDialog(list);
+  if ($("#wz-add")) $("#wz-add").onclick = () => productDialog(null);
+  if ($("#rzpform")) bindRazorpay(s);
+  if ($("#wz-bot"))
+    $("#wz-bot").onchange = guard(async (e) => {
+      try {
+        await api("/shop", { method: "PUT", body: { bot_enabled: e.target.checked } });
+        toast(e.target.checked ? "Assistant is on 🎉" : "Assistant is off");
+      } catch (err) {
+        e.target.checked = !e.target.checked;
+        throw err;
+      }
+      render();
+    });
+  $("#wz-next").onclick = guard(async () => {
+    const form = $("#wz-form");
+    if (form) {
+      if (!form.reportValidity()) return;
+      const fd = new FormData(form);
+      if (cur.id === "shop") {
+        const out = {};
+        for (const [k, v] of fd) if (!k.startsWith("__")) out[k] = v;
+        await api("/shop", { method: "PUT", body: { name: fd.get("__name"), settings: out } });
+      } else {
+        const upi = String(fd.get("upi_id") || "").trim();
+        const cod = fd.get("cod") === "on";
+        if (upi && !/^[\w.-]{2,}@[a-zA-Z][\w.-]*$/.test(upi)) throw new Error("A UPI ID looks like name@bank, for example yourshop@okaxis");
+        if (!upi && !cod && !s.payments) throw new Error("Add your UPI ID, or tick cash on delivery");
+        await api("/shop", { method: "PUT", body: { settings: { upi_id: upi, cod_fee: fd.get("cod_fee"), payments: { upi: !!upi || !!s.payments, cod } } } });
+      }
+      toast("Saved");
+    }
+    go(step + 1);
+  });
+}
+
+// Razorpay card: used in the wizard and in Settings.
+function razorpayBlock(s) {
+  const copy = (id, value) => `<div class="copy"><input readonly value="${esc(value)}"><button type="button" class="btn sm" data-copy="${id}">Copy</button></div>`;
+  return `<div class="rzp">
+    ${s.payments ? `<div class="row" style="margin:10px 0"><span class="pill on">Connected</span><span class="grow mono">${esc(s.payments.key_id)}</span>${s.payments.test_mode ? `<span class="pill needs">Test keys</span>` : ""}<button type="button" class="btn danger sm" id="rzp-off">Remove</button></div>` : ""}
+    <p class="muted small">With Razorpay, the assistant sends a payment link instead of your UPI ID. When the customer pays, the order confirms itself. You need your own Razorpay account (free to open).</p>
+    <ol class="how small">
+      <li>In Razorpay, open <b>Account &amp; Settings → Webhooks → Add new webhook</b>. Paste this URL:${copy("hook", s.urls.razorpay_webhook)}
+        and this secret:${copy("secret", s.urls.razorpay_webhook_secret)}
+        Under events, tick <b>payment_link.paid</b>, then save.</li>
+      <li>Open <b>Account &amp; Settings → API Keys → Generate key</b>. Copy the <b>Key ID</b> and <b>Key secret</b> into the boxes below.</li>
+    </ol>
+    <form id="rzpform" class="form-grid">
+      <label>Key ID<input name="key_id" placeholder="rzp_live_…" required value="${esc(s.payments?.key_id || "")}" autocomplete="off"></label>
+      <label>Key secret<input name="key_secret" type="password" required autocomplete="off"></label>
+      <div class="full"><button class="btn primary">${s.payments ? "Check and update" : "Check and connect"}</button></div>
+    </form>
+  </div>`;
+}
+function bindRazorpay(s) {
+  $$("[data-copy]").forEach((b) => (b.onclick = () => navigator.clipboard.writeText(b.dataset.copy === "hook" ? s.urls.razorpay_webhook : s.urls.razorpay_webhook_secret).then(() => toast("Copied"))));
+  if ($("#rzp-off"))
+    $("#rzp-off").onclick = guard(async () => {
+      if (!(await confirmDlg("Remove Razorpay?", "UPI orders will use your UPI ID instead, and you confirm payments by hand."))) return;
+      await api("/payments/razorpay", { method: "DELETE" });
+      render();
+    });
+  $("#rzpform").onsubmit = guard(async (e) => {
+    e.preventDefault();
+    const btn = $("button", e.target);
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    try {
+      await api("/payments/razorpay", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });
+      toast("Razorpay connected ✓");
+      render();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 // ── small dialogs ─────────────────────────────────────────────
 function confirmDlg(title, text) {
   return new Promise((resolve) => {
@@ -950,5 +1132,5 @@ function ask(title, text, placeholder) {
   });
 }
 
-const SCREENS = { home, inbox, orders, products, leads, test, settings };
+const SCREENS = { home, inbox, orders, products, leads, test, settings, setup };
 start();

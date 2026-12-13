@@ -41,5 +41,21 @@ export function makeRazorpay({ fetchImpl = fetch } = {}) {
     return { linkId: link.id, reference: link.reference_id, paymentId: pay ? pay.id : null, amount: (link.amount_paid || link.amount || 0) / 100 };
   }
 
-  return { createLink, parsePaid };
+  // Checks a key pair by listing one payment link. Throws a plain-English error if
+  // Razorpay refuses them; network trouble is not treated as wrong keys.
+  async function checkKeys({ keyId, keySecret }) {
+    let r;
+    try {
+      r = await fetchImpl("https://api.razorpay.com/v1/payment_links?count=1", {
+        headers: { Authorization: "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64") },
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      return { checked: false };
+    }
+    if (r.status === 401) throw Object.assign(new Error("Razorpay didn't accept this key ID and key secret. Copy both again from Razorpay → Account & Settings → API Keys."), { status: 400 });
+    return { checked: r.ok };
+  }
+
+  return { createLink, parsePaid, checkKeys };
 }
