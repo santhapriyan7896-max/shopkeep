@@ -334,7 +334,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         days.push({ day: d, requests: sum(list, "requests"), limit_hits: sum(list.filter((r) => r.source !== "startup"), "limit_hits") });
       }
       return send(res, 200, {
-        ai: ai ? { provider: ai.provider, model: ai.model } : null,
+        ai: ai ? { provider: ai.provider, model: ai.model, via: ai.via || null } : null,
         today: {
           requests: sum(todays, "requests"),
           shops: sum(todays.filter((r) => r.source === "shops"), "requests"),

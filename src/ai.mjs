@@ -19,6 +19,13 @@ export async function makeAi(env = process.env) {
   const metaKey = env.META_MODEL_API_KEY;
   const provider = (env.AI_PROVIDER || (claudeKey ? "claude" : geminiKey ? "gemini" : metaKey ? "meta" : "none")).toLowerCase();
   if (provider === "claude" && claudeKey) return makeClaude(env);
+  // Shops can run on a Gemini gateway (e.g. AI Credits, prepaid in ₹) while the website demo
+  // keeps using GEMINI_API_KEY with Google directly.
+  if (env.AI_GATEWAY_KEY && (!env.AI_PROVIDER || provider === "gemini"))
+    return makeGemini(env.AI_GATEWAY_KEY, null, {
+      base: env.AI_GATEWAY_URL || "https://api.aicredits.in/v1beta",
+      models: (env.AI_GATEWAY_MODELS || "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",").map((s) => s.trim()).filter(Boolean),
+    });
   if (provider === "gemini" && geminiKey) return makeGemini(geminiKey, env.GEMINI_MODEL);
   if (provider === "meta" && metaKey) return makeClaude(env, { metaKey });
   return null;
@@ -79,8 +86,8 @@ async function makeClaude(env, { metaKey } = {}) {
   return { provider: metaKey ? "meta" : "claude", model, run, isQuotaError };
 }
 
-async function makeGemini(key, fixedModel) {
-  const BASE = "https://generativelanguage.googleapis.com/v1beta";
+async function makeGemini(key, fixedModel, { base, models } = {}) {
+  const BASE = (base || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
   async function call(p, body, timeoutMs = 25000, source = "shops") {
     let r;
     try {
@@ -103,8 +110,9 @@ async function makeGemini(key, fixedModel) {
     }
     return j;
   }
-  const ranked = fixedModel ? [fixedModel] : await rankModels((p, b, t) => call(p, b, t, "startup"), key);
-  const api = { provider: "gemini", model: ranked[0] };
+  // A gateway gets a fixed list (no startup check: it can't list models, and checks cost credits).
+  const ranked = models && models.length ? models : fixedModel ? [fixedModel] : await rankModels((p, b, t) => call(p, b, t, "startup"), key);
+  const api = { provider: "gemini", model: ranked[0], via: base ? new URL(BASE).hostname : undefined };
 
   async function generate(body) {
     try {

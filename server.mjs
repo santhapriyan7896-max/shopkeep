@@ -110,7 +110,7 @@ async function startProduct() {
         adminEmails: process.env.ADMIN_EMAILS || "",
       },
     });
-    console.log(`Owner app: on (${db.kind === "postgres" ? "Supabase / Postgres" : "local database in .data/"}, AI ${ai ? `${ai.provider} · ${ai.model}` : "off"}, Instagram ${unifiedLogin ? (process.env.META_CONFIG_ID ? "configured (Unified login)" : "not configured") : "configured (Instagram login)"})`);
+    console.log(`Owner app: on (${db.kind === "postgres" ? "Supabase / Postgres" : "local database in .data/"}, AI ${ai ? `${ai.provider}${ai.via ? ` via ${ai.via}` : ""} · ${ai.model}` : "off"}, Instagram ${unifiedLogin ? (process.env.META_CONFIG_ID ? "configured (Unified login)" : "not configured") : "configured (Instagram login)"})`);
     return app;
   } catch (err) {
     console.error("Owner app failed to start:", err);

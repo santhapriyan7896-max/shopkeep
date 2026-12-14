@@ -66,3 +66,27 @@ test("if no model answers, nothing is remembered", async () => {
   assert.ok(models.length, "still returns a best guess");
   assert.equal(store.peek(), null);
 });
+
+test("the shops' assistant can run through a Gemini gateway, with a fixed model list and no startup check", async () => {
+  const { makeAi } = await import("../src/ai.mjs");
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    seen.push({ url: String(url), key: opts.headers["x-goog-api-key"] });
+    if (String(url).includes("gemini-3.5-flash-lite")) return new Response(JSON.stringify({ error: { message: "busy" } }), { status: 503 });
+    return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "Yes, L is in stock." }] } }] }), { status: 200 });
+  };
+  try {
+    const ai = await makeAi({ GEMINI_API_KEY: "google-key", AI_GATEWAY_KEY: "gw-key", AI_GATEWAY_URL: "https://gw.example/v1beta/" });
+    assert.equal(seen.length, 0, "no model probes at startup");
+    assert.equal(ai.provider, "gemini");
+    assert.equal(ai.via, "gw.example");
+    assert.equal(ai.model, "gemini-3.5-flash-lite");
+    const out = await ai.run({ system: "s", messages: [{ role: "user", content: "L available?" }], tools: [], runTool: async () => ({}) });
+    assert.deepEqual(out.texts, ["Yes, L is in stock."]);
+    assert.equal(ai.model, "gemini-3.1-flash-lite", "moved to the next model when the first was busy");
+    assert.ok(seen.every((s) => s.url.startsWith("https://gw.example/v1beta/models/") && s.key === "gw-key"));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

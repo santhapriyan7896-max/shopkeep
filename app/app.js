@@ -1073,7 +1073,7 @@ async function loadAiUsage() {
     </div>
     ${t.limit_hits ? `<p class="ai-warn">The free daily limit ran out ${n(t.limit_hits)} time${t.limit_hits > 1 ? "s" : ""} today. Shopkeep switched to another model where it could; otherwise customers got your holding message and the chat was flagged. Time to turn on billing in Google AI Studio.</p>` : ""}
     <div class="ai-days">${d.days.map((x) => `<div class="ai-day${x.limit_hits ? " hit" : ""}" title="${n(x.requests)} requests${x.limit_hits ? `, ${x.limit_hits} limit hits` : ""}"><div class="bar"><i style="height:${Math.round((x.requests / max) * 100)}%"></i></div><b>${n(x.requests)}</b><span>${label(x.day)}</span></div>`).join("")}</div>
-    <p class="muted small" style="margin:12px 0 0">${d.ai ? `Using ${esc(d.ai.provider === "gemini" ? "Gemini" : "Claude")} · <span class="mono">${esc(d.ai.model)}</span>. ` : ""}Your daily limit is in Google AI Studio → Usage. A customer reply usually takes 1 request; taking an order takes 2–3.</p>`;
+    <p class="muted small" style="margin:12px 0 0">${d.ai ? `Using ${esc(d.ai.provider === "gemini" ? "Gemini" : "Claude")}${d.ai.via ? ` via ${esc(d.ai.via)}` : ""} · <span class="mono">${esc(d.ai.model)}</span>. ` : ""}${d.ai && d.ai.via ? `Shops' replies are paid from the ${esc(d.ai.via)} wallet; the website demo uses your Google key.` : "Your daily limit is in Google AI Studio → Usage."} A customer reply usually takes 1 request; taking an order takes 2–3.</p>`;
 }
 
 // ── invite links (admin) ──────────────────────────────────────
