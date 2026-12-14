@@ -223,3 +223,13 @@ test("Meta names no account at all → Shopkeep keeps the connection and asks fo
   assignedEmpty = false;
   grantsEmpty = false;
 });
+
+test("callback works even if the browser drops the sign-in cookie on the way back, and says why when it can't", async () => {
+  await api("POST", "/api/v1/instagram/disconnect", {});
+  const state = new URL((await api("POST", "/api/v1/instagram/connect", {})).data.url).searchParams.get("state");
+  const noCookie = (q) => fetch(`${base}/auth/instagram/callback?${q}`, { redirect: "manual" }).then((r) => decodeURIComponent(r.headers.get("location")));
+  assert.equal(await noCookie(`code=CODE4&state=${encodeURIComponent(state)}`), "/app/#settings?ig=connected");
+  assert.equal((await api("GET", "/api/v1/me")).data.shop.instagram.connected, true);
+  assert.match(await noCookie("code=CODE5"), /didn't send the connect details back/);
+  assert.match(await noCookie("code=CODE5&state=forged.value"), /connect link expired/);
+});

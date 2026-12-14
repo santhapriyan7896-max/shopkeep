@@ -178,27 +178,42 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   }
 
   async function instagramCallback(req, res, url) {
-    const state = crypto.verify(url.searchParams.get("state"));
+    const rawState = url.searchParams.get("state");
+    const state = crypto.verify(rawState);
     const back = (q) => {
       res.writeHead(302, { Location: `/app/#${state && state.ret === "setup" ? "setup/instagram" : "settings"}?${q}` });
       res.end();
     };
-    const s = await session(req);
-    if (!state || !s || s.shop.id !== state.shop) return back("ig=error&reason=" + encodeURIComponent("Sign in again and retry"));
+    const bail = (why, msg) => {
+      log.warn(`Instagram connect: ${why} | params: ${[...url.searchParams.keys()].join(",") || "none"}`);
+      return back("ig=error&reason=" + encodeURIComponent(msg));
+    };
     if (url.searchParams.get("error")) return back("ig=cancelled");
+    if (!rawState) return bail("no state", "Instagram didn't send the connect details back. Click Connect Instagram again.");
+    if (!state) return bail("state invalid or expired", "The connect link expired. Click Connect Instagram again and finish within 30 minutes.");
+    // The signed state already says which shop and person started this, so a missing
+    // cookie (some browsers drop it on the way back from Facebook/Instagram) is fine.
+    const s = await session(req);
+    if (s && s.shop.id !== state.shop) return bail("different shop signed in", "You're signed in to a different shop than the one that started connecting. Switch back and try again.");
+    const shopId = state.shop;
+    if (!s) {
+      const member = await db.one("select 1 as ok from shop_members where shop_id = $1 and user_id = $2", [shopId, state.uid]);
+      if (!member) return bail("state user not in shop", "Sign in again and retry");
+      log.log("Instagram connect: no session cookie on return, using the signed state");
+    }
     try {
       const c = await ig.connect(url.searchParams.get("code"));
-      await repo.saveInstagram(db, s.shop.id, { igUserId: c.igUserId, username: c.username, tokenEnc: crypto.encrypt(c.token), expiresAt: c.expiresAt });
-      await repo.setPendingInstagram(db, s.shop.id, null);
+      await repo.saveInstagram(db, shopId, { igUserId: c.igUserId, username: c.username, tokenEnc: crypto.encrypt(c.token), expiresAt: c.expiresAt });
+      await repo.setPendingInstagram(db, shopId, null);
       if (c.otherAccounts.length)
-        await repo.addAlert(db, s.shop.id, { kind: "system", title: `Connected @${c.username}`, body: `You also shared ${c.otherAccounts.join(", ")}. Shopkeep answers one account per shop; make another shop account for the others.` });
-      emit(s.shop.id, "settings");
+        await repo.addAlert(db, shopId, { kind: "system", title: `Connected @${c.username}`, body: `You also shared ${c.otherAccounts.join(", ")}. Shopkeep answers one account per shop; make another shop account for the others.` });
+      emit(shopId, "settings");
       return back("ig=connected");
     } catch (err) {
       log.error("Instagram connect failed:", err.message, err.details ? `| ${err.details.join(" | ")}` : "");
       if (err.code === "NO_ACCOUNT" && err.token) {
-        await repo.setPendingInstagram(db, s.shop.id, crypto.encrypt(err.token));
-        emit(s.shop.id, "settings");
+        await repo.setPendingInstagram(db, shopId, crypto.encrypt(err.token));
+        emit(shopId, "settings");
         return back("ig=need_id");
       }
       return back("ig=error&reason=" + encodeURIComponent(err.message.slice(0, 200)));
@@ -515,7 +530,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     if (path === "/instagram/connect" && method === "POST") {
       if (!ig.configured) throw fail(503, "Instagram isn't set up on this server yet (META_APP_ID / META_APP_SECRET / META_CONFIG_ID)");
       const b = await jsonBody(req);
-      return send(res, 200, { url: ig.authUrl(crypto.sign({ shop: sid, uid: user.id, ...(b.return_to === "setup" ? { ret: "setup" } : {}) }, 15 * 60)) });
+      return send(res, 200, { url: ig.authUrl(crypto.sign({ shop: sid, uid: user.id, ...(b.return_to === "setup" ? { ret: "setup" } : {}) }, 30 * 60)) });
     }
     if (path === "/instagram/account" && method === "POST") {
       const fresh = await repo.getShop(db, sid);
