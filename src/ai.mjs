@@ -1,5 +1,6 @@
-// The chat brain. Claude (ANTHROPIC_API_KEY) or Gemini (GEMINI_API_KEY); AI_PROVIDER
-// picks one if both are set.
+// The chat brain. Claude (ANTHROPIC_API_KEY), Gemini (GEMINI_API_KEY) or Meta's Muse models
+// (META_MODEL_API_KEY); AI_PROVIDER picks one if more than one is set. Meta's Model API
+// speaks the same Messages format as Claude, so it runs through the Claude code below.
 //
 //   ai.run({ system, messages, tools, runTool }) → { texts: string[], refused: boolean }
 //
@@ -15,16 +16,20 @@ const MAX_STEPS = 6;
 export async function makeAi(env = process.env) {
   const geminiKey = env.GEMINI_API_KEY || env.GOOGLE_API_KEY;
   const claudeKey = env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN;
-  const provider = (env.AI_PROVIDER || (claudeKey ? "claude" : geminiKey ? "gemini" : "none")).toLowerCase();
+  const metaKey = env.META_MODEL_API_KEY;
+  const provider = (env.AI_PROVIDER || (claudeKey ? "claude" : geminiKey ? "gemini" : metaKey ? "meta" : "none")).toLowerCase();
   if (provider === "claude" && claudeKey) return makeClaude(env);
   if (provider === "gemini" && geminiKey) return makeGemini(geminiKey, env.GEMINI_MODEL);
+  if (provider === "meta" && metaKey) return makeClaude(env, { metaKey });
   return null;
 }
 
-async function makeClaude(env) {
+async function makeClaude(env, { metaKey } = {}) {
   const Anthropic = (await import("@anthropic-ai/sdk")).default;
-  const client = new Anthropic();
-  const model = env.SHOPKEEP_MODEL || "claude-opus-5-5";
+  const client = metaKey
+    ? new Anthropic({ apiKey: null, authToken: metaKey, baseURL: env.META_BASE_URL || "https://api.meta.ai" })
+    : new Anthropic();
+  const model = env.SHOPKEEP_MODEL || (metaKey ? "muse-ember-1.1" : "claude-opus-5-5");
   const effort = env.SHOPKEEP_EFFORT || "low"; // short DM replies don't need deep thinking
 
   async function run({ system, messages, tools, runTool }) {
@@ -40,10 +45,11 @@ async function makeClaude(env) {
         output_config: { effort },
         cache_control: { type: "ephemeral" },
       };
-      // Haiku has no server-side fallback; the others get one if a safety classifier declines.
+      // Haiku and Meta's models have no server-side fallback; the other Claude models get one
+      // if a safety classifier declines.
       let res;
       try {
-        res = model.startsWith("claude-haiku")
+        res = metaKey || model.startsWith("claude-haiku")
           ? await client.messages.create(params)
           : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
         aiMeter.record({ source: "shops", model, ok: true, status: 200 });
@@ -70,7 +76,7 @@ async function makeClaude(env) {
   }
 
   const isQuotaError = (err) => err instanceof Anthropic.RateLimitError || err.status === 429 || err.status === 529;
-  return { provider: "claude", model, run, isQuotaError };
+  return { provider: metaKey ? "meta" : "claude", model, run, isQuotaError };
 }
 
 async function makeGemini(key, fixedModel) {
