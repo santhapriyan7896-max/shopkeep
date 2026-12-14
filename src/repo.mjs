@@ -321,6 +321,11 @@ export const listInvites = (db) =>
 export const revokeInvite = (db, id) => db.one("update invites set expires_at = now() where id = $1 and used_at is null returning *", [id]);
 export const getApplication = (db, id) => db.one("select * from applications where id = $1", [id]);
 
+// ── server-wide values ────────────────────────────────────────
+export const getState = (db, key) => db.one("select value from app_state where key = $1", [key]).then((r) => (r ? r.value : null));
+export const setState = (db, key, value) =>
+  db.query("insert into app_state (key, value) values ($1, $2::text::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now()", [key, JSON.stringify(value)]);
+
 // ── AI requests per day ───────────────────────────────────────
 const INDIA_TODAY = "(now() at time zone 'Asia/Kolkata')::date";
 export const recordAiCall = (db, { source, model, ok, status }) =>

@@ -5,6 +5,7 @@
 // The model is picked automatically: the newest stable "gemini-X-flash" your key can use,
 // unless GEMINI_MODEL is set in .env.
 
+import { createHash } from "node:crypto";
 import { meterGemini } from "./src/ai-meter.mjs";
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -117,7 +118,39 @@ export async function createGemini({ key, model, system, tools, runTool }) {
 
 // Newest "Flash" models first, but only ones that actually answer quickly for this key:
 // probe the candidates in parallel with a tiny request and keep those that reply in time.
-export async function rankModels(call) {
+// One model check per server, shared by the shops' assistant and the website demo, and
+// remembered for 24 hours (in the database, when the server gives us a store) so a
+// redeploy doesn't spend free-tier requests asking every model "Reply with ok." again.
+// If a remembered model stops answering, the chat code still moves to the next one.
+const RANK_TTL_MS = 24 * 3600_000;
+let rankStore = null;
+let rankShared = null;
+export function setModelRankStore(store) {
+  rankStore = store;
+}
+export function resetModelRank() {
+  rankShared = null;
+}
+export function rankModels(call, key = "") {
+  const keyId = createHash("sha256").update(String(key)).digest("hex").slice(0, 12);
+  if (!rankShared)
+    rankShared = (async () => {
+      const saved = rankStore ? await rankStore.get().catch(() => null) : null;
+      if (saved && saved.key === keyId && Array.isArray(saved.models) && saved.models.length && Date.now() - saved.at < RANK_TTL_MS) {
+        console.log(`Gemini models (checked ${Math.round((Date.now() - saved.at) / 60000)} min ago): ${saved.models.join(", ")}`);
+        return saved.models;
+      }
+      const { models, checked } = await checkModels(call);
+      if (checked && rankStore) await rankStore.set({ at: Date.now(), key: keyId, models }).catch(() => {});
+      return models;
+    })().catch((err) => {
+      rankShared = null; // let the next caller try again
+      throw err;
+    });
+  return rankShared.then((m) => [...m]);
+}
+
+async function checkModels(call) {
   let ids = [];
   try {
     const { models = [] } = await call("/models?pageSize=1000");
@@ -143,7 +176,7 @@ export async function rankModels(call) {
   const order = [...flash, ...lite].filter((id) => fast.some((f) => f.id === id));
   if (order.length) {
     console.log("Gemini models answering quickly:", fast.map((f) => `${f.id} ${(f.ms / 1000).toFixed(1)}s`).join(", "));
-    return order;
+    return { models: order, checked: true };
   }
-  return flash.length ? flash : ["gemini-3.5-flash"];
+  return { models: flash.length ? flash : ["gemini-3.5-flash"], checked: false };
 }

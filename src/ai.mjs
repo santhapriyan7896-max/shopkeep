@@ -97,7 +97,7 @@ async function makeGemini(key, fixedModel) {
     }
     return j;
   }
-  const ranked = fixedModel ? [fixedModel] : await rankModels((p, b, t) => call(p, b, t, "startup"));
+  const ranked = fixedModel ? [fixedModel] : await rankModels((p, b, t) => call(p, b, t, "startup"), key);
   const api = { provider: "gemini", model: ranked[0] };
 
   async function generate(body) {

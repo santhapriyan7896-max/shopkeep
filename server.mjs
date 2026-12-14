@@ -84,6 +84,10 @@ async function startProduct() {
     }
     const db = await openDb({ url, dir: url ? null : path.join(here, ".data", "pg") });
     productDb = db;
+    // Remember the Gemini model check across restarts (shared with the website demo).
+    const { setModelRankStore } = await import("./gemini.mjs");
+    const repo = await import("./src/repo.mjs");
+    setModelRankStore({ get: () => repo.getState(db, "gemini_models"), set: (v) => repo.setState(db, "gemini_models", v) });
     const ai = await makeAi().catch((err) => {
       console.warn("Owner app: AI unavailable:", err.message);
       return null;
