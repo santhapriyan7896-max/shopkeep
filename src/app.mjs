@@ -17,6 +17,7 @@ import { makeInstagram, parseWebhook } from "./instagram.mjs";
 import { makeRazorpay } from "./razorpay.mjs";
 import { makeInbox } from "./inbox.mjs";
 import * as repo from "./repo.mjs";
+import { aiMeter } from "./ai-meter.mjs";
 
 const COOKIE = "sk_session";
 const SESSION_DAYS = 30;
@@ -320,6 +321,33 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         return send(res, 200, { shop: row });
       }
     }
+    if (path === "/admin/ai-usage" && method === "GET") {
+      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
+      const rows = await repo.aiUsage(db, 7);
+      const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      const sum = (list, k) => list.reduce((n, r) => n + r[k], 0);
+      const todays = rows.filter((r) => r.day === today);
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.now() + 5.5 * 3600_000 - i * 86400_000).toISOString().slice(0, 10);
+        const list = rows.filter((r) => r.day === d);
+        days.push({ day: d, requests: sum(list, "requests"), limit_hits: sum(list.filter((r) => r.source !== "startup"), "limit_hits") });
+      }
+      return send(res, 200, {
+        ai: ai ? { provider: ai.provider, model: ai.model } : null,
+        today: {
+          requests: sum(todays, "requests"),
+          shops: sum(todays.filter((r) => r.source === "shops"), "requests"),
+          demo: sum(todays.filter((r) => r.source === "demo"), "requests"),
+          startup: sum(todays.filter((r) => r.source === "startup"), "requests"),
+          errors: sum(todays.filter((r) => r.source !== "startup"), "errors"),
+          // a model the key can't use answers "429" during the startup check; that isn't the daily limit
+          limit_hits: sum(todays.filter((r) => r.source !== "startup"), "limit_hits"),
+          models: todays.map((r) => ({ model: r.model, source: r.source, requests: r.requests, limit_hits: r.limit_hits })),
+        },
+        days,
+      });
+    }
     if (path.startsWith("/admin/invites")) {
       if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
       const view = (i) => ({
@@ -608,11 +636,14 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     every(60 * 60_000, checkUsage);
   }
 
+  const stopMeter = aiMeter.on((ev) => repo.recordAiCall(db, ev).catch((err) => log.warn("Couldn't record AI usage:", err.message)));
+
   return {
     handle,
     inbox,
     checkUsage,
     close: () => {
+      stopMeter();
       jobs.forEach(clearInterval);
       clearInterval(hitsTimer);
     },

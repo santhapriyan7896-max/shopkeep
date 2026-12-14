@@ -8,6 +8,7 @@
 // a restart loses nothing. Tool calls inside one turn loop until the model is done.
 
 import { toGeminiSchema, rankModels } from "../gemini.mjs";
+import { aiMeter, meterGemini } from "./ai-meter.mjs";
 
 const MAX_STEPS = 6;
 
@@ -40,9 +41,16 @@ async function makeClaude(env) {
         cache_control: { type: "ephemeral" },
       };
       // Haiku has no server-side fallback; the others get one if a safety classifier declines.
-      const res = model.startsWith("claude-haiku")
-        ? await client.messages.create(params)
-        : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+      let res;
+      try {
+        res = model.startsWith("claude-haiku")
+          ? await client.messages.create(params)
+          : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+        aiMeter.record({ source: "shops", model, ok: true, status: 200 });
+      } catch (err) {
+        aiMeter.record({ source: "shops", model, ok: false, status: err.status || 0 });
+        throw err;
+      }
 
       if (res.stop_reason === "refusal") return { texts: [], refused: true };
       convo.push({ role: "assistant", content: res.content }); // unchanged, thinking blocks included
@@ -67,13 +75,20 @@ async function makeClaude(env) {
 
 async function makeGemini(key, fixedModel) {
   const BASE = "https://generativelanguage.googleapis.com/v1beta";
-  async function call(p, body, timeoutMs = 25000) {
-    const r = await fetch(BASE + p, {
-      method: body ? "POST" : "GET",
-      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+  async function call(p, body, timeoutMs = 25000, source = "shops") {
+    let r;
+    try {
+      r = await fetch(BASE + p, {
+        method: body ? "POST" : "GET",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      meterGemini(source, p, 0);
+      throw err;
+    }
+    meterGemini(source, p, r.status);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const e = new Error(`Gemini ${r.status}: ${(j.error && j.error.message) || r.statusText}`);
@@ -82,7 +97,7 @@ async function makeGemini(key, fixedModel) {
     }
     return j;
   }
-  const ranked = fixedModel ? [fixedModel] : await rankModels(call);
+  const ranked = fixedModel ? [fixedModel] : await rankModels((p, b, t) => call(p, b, t, "startup"));
   const api = { provider: "gemini", model: ranked[0] };
 
   async function generate(body) {

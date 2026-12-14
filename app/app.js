@@ -837,6 +837,9 @@ async function settings() {
       </div><div class="scard-foot"><button class="btn primary">Change password</button></div></div></form>`;
   } else if (sec.id === "admin") {
     body = `
+      <section class="card scard" id="aiusage-card"><header><h2>AI usage</h2><p>Every request to the AI today: your shops' assistants, the demo on the website, and checks when the server starts. Counted in India time.</p></header>
+        <div class="scard-body" id="aiusage">${skelRows(2)}</div>
+      </section>
       <section class="card scard" id="invites-card"><header><h2>Invite links</h2><p>Each link creates one shop account, then stops working. Unused links expire after 14 days. The shop starts on the plan you pick.</p></header>
         <div class="scard-body"><form id="inviteform" class="row wrap">
           <input name="shop_name" class="grow" placeholder="Shop name (optional, fills in their form)">
@@ -963,6 +966,7 @@ async function settings() {
     });
   }
   if ($("#adminshops")) loadAdminShops();
+  if ($("#aiusage")) loadAiUsage();
 }
 const skelRows = (n) => `<div class="sk-rows">${Array.from({ length: n }, () => `<div class="sk sk-line w80"></div>`).join("")}</div>`;
 
@@ -1045,6 +1049,31 @@ async function loadApplications() {
       $("#invites-card").scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
+}
+
+// ── AI usage (admin) ──────────────────────────────────────────
+async function loadAiUsage() {
+  const box = $("#aiusage");
+  let d;
+  try {
+    d = await api("/admin/ai-usage");
+  } catch (err) {
+    box.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    return;
+  }
+  const t = d.today;
+  const n = (x) => x.toLocaleString("en-IN");
+  const max = Math.max(1, ...d.days.map((x) => x.requests));
+  const label = (day) => new Date(day + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short" });
+  box.innerHTML = `
+    <div class="ai-line">
+      <div class="ai-big"><b>${n(t.requests)}</b><span>AI requests today</span></div>
+      <div class="ai-split"><span><i class="dot shops"></i>${n(t.shops)} for shops</span><span><i class="dot demo"></i>${n(t.demo)} website demo</span>${t.startup ? `<span><i class="dot boot"></i>${n(t.startup)} server start checks</span>` : ""}</div>
+      <span class="pill ${t.limit_hits ? "needs" : "on"}">${t.limit_hits ? `Hit the limit ${n(t.limit_hits)}×` : "No limit hits"}</span>
+    </div>
+    ${t.limit_hits ? `<p class="ai-warn">The free daily limit ran out ${n(t.limit_hits)} time${t.limit_hits > 1 ? "s" : ""} today. Shopkeep switched to another model where it could; otherwise customers got your holding message and the chat was flagged. Time to turn on billing in Google AI Studio.</p>` : ""}
+    <div class="ai-days">${d.days.map((x) => `<div class="ai-day${x.limit_hits ? " hit" : ""}" title="${n(x.requests)} requests${x.limit_hits ? `, ${x.limit_hits} limit hits` : ""}"><div class="bar"><i style="height:${Math.round((x.requests / max) * 100)}%"></i></div><b>${n(x.requests)}</b><span>${label(x.day)}</span></div>`).join("")}</div>
+    <p class="muted small" style="margin:12px 0 0">${d.ai ? `Using ${esc(d.ai.provider === "gemini" ? "Gemini" : "Claude")} · <span class="mono">${esc(d.ai.model)}</span>. ` : ""}Your daily limit is in Google AI Studio → Usage. A customer reply usually takes 1 request; taking an order takes 2–3.</p>`;
 }
 
 // ── invite links (admin) ──────────────────────────────────────

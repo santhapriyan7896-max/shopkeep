@@ -5,6 +5,7 @@
 // The model is picked automatically: the newest stable "gemini-X-flash" your key can use,
 // unless GEMINI_MODEL is set in .env.
 
+import { meterGemini } from "./src/ai-meter.mjs";
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 // Our tool schemas are JSON Schema; Gemini's function declarations use an OpenAPI-style
@@ -21,13 +22,20 @@ export function toGeminiSchema(s) {
 }
 
 export async function createGemini({ key, model, system, tools, runTool }) {
-  async function call(p, body, timeoutMs = 25000) {
-    const r = await fetch(BASE + p, {
-      method: body ? "POST" : "GET",
-      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+  async function call(p, body, timeoutMs = 25000, source = "demo") {
+    let r;
+    try {
+      r = await fetch(BASE + p, {
+        method: body ? "POST" : "GET",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      meterGemini(source, p, 0);
+      throw err;
+    }
+    meterGemini(source, p, r.status);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const e = new Error(`Gemini ${r.status}: ${(j.error && j.error.message) || r.statusText}`);
@@ -39,7 +47,7 @@ export async function createGemini({ key, model, system, tools, runTool }) {
 
   // Ranked list of models to use; the first is the current one. If it stalls or is
   // over quota during a chat, we move to the next and retry once.
-  const ranked = model ? [model] : await rankModels(call, key);
+  const ranked = model ? [model] : await rankModels((p, b, t) => call(p, b, t, "startup"), key);
   model = ranked[0];
   const fnTools = [
     { functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: toGeminiSchema(t.input_schema) })) },

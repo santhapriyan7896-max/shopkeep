@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { openDb } from "../src/db.mjs";
 import { createApp } from "../src/app.mjs";
+import { aiMeter, meterGemini } from "../src/ai-meter.mjs";
 
 let server, base, db, app, config;
 before(async () => {
@@ -237,4 +238,32 @@ test("invite links: work once without the invite code, set the plan, expire and 
   } finally {
     delete config.signupCode;
   }
+});
+
+test("AI usage: counts requests per day by source, limit hits, admins only", async () => {
+  const admin = client();
+  await admin.post("/api/v1/auth/login", { email: "admin@coge.test", password: "admin password" });
+  const owner = client();
+  await owner.post("/api/v1/auth/login", { email: "plain@shop.test", password: "plain password" });
+  assert.equal((await owner.get("/api/v1/admin/ai-usage")).status, 403);
+
+  const before = (await admin.get("/api/v1/admin/ai-usage")).data.today;
+  meterGemini("shops", "/models/gemini-x-lite:generateContent", 200);
+  meterGemini("shops", "/models/gemini-x-lite:generateContent", 200);
+  meterGemini("shops", "/models/gemini-x-lite:generateContent", 429);
+  meterGemini("shops", "/models", 200); // listing models isn't a request to the AI
+  meterGemini("demo", "/models/gemini-x-lite:generateContent", 200);
+  aiMeter.record({ source: "shops", model: "claude-test", ok: false, status: 500 });
+  meterGemini("startup", "/models/gemini-x-pro:generateContent", 429); // a model this key can't use
+  await new Promise((r) => setTimeout(r, 200));
+
+  const d = (await admin.get("/api/v1/admin/ai-usage")).data;
+  assert.equal(d.today.requests - before.requests, 6);
+  assert.equal(d.today.shops - before.shops, 4);
+  assert.equal(d.today.demo - before.demo, 1);
+  assert.equal(d.today.limit_hits - before.limit_hits, 1, "startup checks aren't limit hits");
+  assert.equal(d.today.startup - before.startup, 1);
+  assert.equal(d.today.errors - before.errors, 2);
+  assert.equal(d.days.length, 7);
+  assert.equal(d.days[6].requests, d.today.requests, "the last bar is today");
 });

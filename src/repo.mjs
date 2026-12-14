@@ -321,6 +321,21 @@ export const listInvites = (db) =>
 export const revokeInvite = (db, id) => db.one("update invites set expires_at = now() where id = $1 and used_at is null returning *", [id]);
 export const getApplication = (db, id) => db.one("select * from applications where id = $1", [id]);
 
+// ── AI requests per day ───────────────────────────────────────
+const INDIA_TODAY = "(now() at time zone 'Asia/Kolkata')::date";
+export const recordAiCall = (db, { source, model, ok, status }) =>
+  db.query(
+    `insert into ai_usage (day, source, model, requests, errors, limit_hits) values (${INDIA_TODAY}, $1, $2, 1, $3, $4)
+     on conflict (day, source, model) do update set requests = ai_usage.requests + 1, errors = ai_usage.errors + excluded.errors, limit_hits = ai_usage.limit_hits + excluded.limit_hits`,
+    [String(source).slice(0, 20), String(model || "?").slice(0, 80), ok ? 0 : 1, status === 429 ? 1 : 0],
+  );
+export const aiUsage = (db, days = 7) =>
+  db.query(
+    `select to_char(day, 'YYYY-MM-DD') as day, source, model, requests, errors, limit_hits from ai_usage
+      where day > ${INDIA_TODAY} - $1::int order by day desc, requests desc`,
+    [days],
+  );
+
 // ── plans and monthly usage ───────────────────────────────────
 // A "conversation" is one customer chatting within 24 hours: a customer message
 // starts a new one when that customer hadn't written for more than 24 hours.
