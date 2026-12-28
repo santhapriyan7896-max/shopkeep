@@ -12,3 +12,8 @@ test("the website and the owner app have the same icon", () => {
   const icon = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
   assert.equal(icon("../favicon.svg"), icon("../web/src/favicon.svg"), "Run: cp web/src/favicon.svg favicon.svg");
 });
+
+test("the website and the owner app have the same colours and font", () => {
+  const css = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.equal(css("../assets/shopkeep-theme.css"), css("../web/src/theme/shopkeep.css"), "Run: cp web/src/theme/shopkeep.css assets/shopkeep-theme.css");
+});

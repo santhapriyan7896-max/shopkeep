@@ -531,7 +531,15 @@
 
   // ── wire up ─────────────────────────────────────────────
   function init() {
-    if (new URLSearchParams(location.search).get("theme") === "dark") document.body.classList.add("film"); // embedded on the dark landing page
+    const params = new URLSearchParams(location.search);
+    if (params.get("theme") === "dark") document.body.classList.add("film");
+    if (params.has("embed")) {
+      // On the landing page: see-through, and light or dark like the page around it.
+      document.body.classList.add("embed");
+      let mode = null;
+      try { mode = localStorage.getItem("shopkeep-appearance"); } catch {}
+      document.documentElement.style.colorScheme = mode === "light" || mode === "dark" ? mode : "light dark";
+    }
     for (const sc of SCENARIOS) {
       const b = document.createElement("button");
       b.textContent = sc.label;

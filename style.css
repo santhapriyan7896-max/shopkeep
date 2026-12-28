@@ -193,3 +193,10 @@ kbd { font: 11px ui-monospace, monospace; background: #e8e8ed; border-radius: 4p
 body.film { background: #161617; }
 body.film .device figcaption { color: rgba(242, 247, 255, 0.45); font-size: 14px; }
 body.film .phone { box-shadow: 0 0 0 1px #3a3a3c, 0 0 0 2px #0e0e0f, 0 40px 90px rgba(0, 0, 0, 0.55); }
+
+/* ── on the landing page (demo.html?embed) ── */
+body.embed { background: transparent; }
+body.embed .stage { --h: min(812px, calc(100vh - 70px), calc((100vw - 24px) / 0.4618)); }
+body.embed .device figcaption, body.embed .ctl-toggle { color: light-dark(#00463d, #90d7c8); }
+body.embed .sk-word { color: #1b1b1b; }
+@media (max-width: 640px) { body.embed .device + .device { display: none; } }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-astryx-theme="shopkeep">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,167 +9,161 @@
   <meta property="og:title" content="Shopkeep sells in your DMs while you sleep" />
   <meta property="og:description" content="An AI sales assistant for Instagram shops: replies in seconds, takes orders and UPI payments, day and night." />
   <meta property="og:image" content="https://shopkeep.cogestudio.me/assets/shopkeep-app-icon-1024.png" />
-  <meta name="theme-color" content="#111112" />
+  <meta name="theme-color" content="#f1f1f1" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1b1b1b" media="(prefers-color-scheme: dark)" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script>
+    // Same light/dark choice as the owner app (web/src/lib/appearance.tsx). No choice = follow the device.
+    try {
+      const mode = localStorage.getItem("shopkeep-appearance");
+      if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="assets/fonts.css" />
+  <link rel="stylesheet" href="assets/shopkeep-theme.css" />
   <link rel="stylesheet" href="landing.css" />
 </head>
 <body>
   <header class="nav">
-    <a class="brand wordmark" href="#top" aria-label="Shopkeep">shopkeep</a>
-    <nav>
+    <a class="wordmark" href="#top">shopkeep</a>
+    <nav aria-label="Sections">
       <a href="#features">Features</a>
       <a href="#how">How it works</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
     </nav>
     <a class="signin" href="/app/">Sign in</a>
-    <a class="btn go sm" href="#contact">Book a demo</a>
+    <a class="btn primary" href="#contact">Book a demo</a>
   </header>
 
   <main id="top">
-    <!-- hero -->
     <section class="hero">
-      <p class="proof reveal"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2ED47A" stroke="#2ED47A" stroke-width="1.6" stroke-linejoin="round" d="M12.00 1.00L14.38 3.11L17.50 2.47L18.51 5.49L21.53 6.50L20.89 9.62L23.00 12.00L20.89 14.38L21.53 17.50L18.51 18.51L17.50 21.53L14.38 20.89L12.00 23.00L9.62 20.89L6.50 21.53L5.49 18.51L2.47 17.50L3.11 14.38L1.00 12.00L3.11 9.62L2.47 6.50L5.49 5.49L6.50 2.47L9.62 3.11Z"/><path d="M7.8 12.3l2.9 2.9 5.5-5.9" fill="none" stroke="#0E2A1B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Built on Meta's official API</span></p>
-      <h1 class="reveal">Shopkeep sells in your DMs<br /><span class="soft">while you sleep</span></h1>
-      <p class="lead reveal">Replies to every Instagram DM in seconds, takes orders and UPI payments, checks addresses, and has everything ready for you in the morning.</p>
-      <div class="cta reveal">
-        <a class="btn go lg" href="#contact">Book a free demo</a>
+      <h1>Shopkeep sells in your DMs while you sleep</h1>
+      <p class="lead">Replies to every Instagram DM in seconds, takes orders and UPI payments, checks addresses, and has everything ready for you in the morning.</p>
+      <div class="cta">
+        <a class="btn primary lg" href="#contact">Book a free demo</a>
         <a class="btn lg" href="#demo">Try it yourself</a>
       </div>
-      <ul class="trust reveal">
-        <li>Official Meta login</li>
+      <ul class="trust">
+        <li>Built on Meta's official API</li>
         <li>Money goes straight to you</li>
         <li>Replies in your customer&rsquo;s language</li>
       </ul>
-      <ol class="night reveal" aria-label="A night with Shopkeep">
-        <li><time>11:48 PM</time><b>"Ferrari jersey in L?"</b><span>Answered in 6 seconds</span></li>
-        <li><time>1:12 AM</time><b>New order PS-1042</b><span>₹1,049 paid by UPI</span></li>
-        <li><time>2:30 AM</time><b>Wants a size exchange</b><span>Saved for you to decide</span></li>
+      <!-- The street of shops from the owner app (web/src/lib/art.tsx), with one night's messages above it -->
+      <div class="street">
+        <ol class="night" aria-label="A night with Shopkeep">
+          <li><time>11:48 PM</time><b>&ldquo;Ferrari jersey in L?&rdquo;</b><span>Answered in 6 seconds</span></li>
+          <li><time>1:12 AM</time><b>New order PS-1042</b><span>₹1,049 paid by UPI</span></li>
+          <li><time>2:30 AM</time><b>Wants a size exchange</b><span>Saved for you to decide</span></li>
+        </ol>
+        <svg class="street-art" viewBox="0 36 1160 178" aria-hidden="true" focusable="false"><g id="street"><path d="M-1000 212h3200"/><g transform="translate(40 212) scale(1)"><path d="M0 0v-52M0-24l12-12" stroke-width="4"/><path d="M-28-58a20 20 0 0 1 10-32 22 22 0 0 1 40 2 19 19 0 0 1 6 32 20 20 0 0 1-28 8 20 20 0 0 1-28-10z" fill="var(--color-border-green)"/></g><g transform="translate(92 70)"><rect width="150" height="142" rx="3" fill="var(--color-border-blue)"/><path d="M-5 0h160" stroke-width="5"/><rect x="27" y="12" width="96" height="20" rx="4" fill="var(--color-background-card)"/><path d="M45 22h60"/><rect x="12" y="80" width="78" height="42" rx="2" fill="var(--color-background-card)"/><path d="M106 142v-64h32v64" fill="var(--color-background-card)"/><path d="M131 112v5"/><g transform="translate(12 122)"><path d="M14 -30l-6 5 3 6 3-2v17h12v-17l3 2 3-6-6-5c-2 3-10 3-12 0z" fill="var(--color-border-pink)"/><path d="M42 -30l-6 5 3 6 3-2v17h12v-17l3 2 3-6-6-5c-2 3-10 3-12 0z" fill="var(--color-border-yellow)"/></g><path d="M-6 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-border-orange)"/><path d="M21 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-background-card)"/><path d="M48 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-border-orange)"/><path d="M75 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-background-card)"/><path d="M102 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-border-orange)"/><path d="M129 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-background-card)"/></g><g transform="translate(266 212)"><rect x="-6" y="-62" width="32" height="28" rx="3" fill="var(--color-border-orange)"/><path d="M10-62v10"/><path d="M-4-14c0-14 8-20 20-20h18l6 16h12l8-34h-9"/><path d="M-4-14c0-14 8-20 20-20h18l6 16h12v6H-4z" fill="var(--color-border-teal)"/><circle cx="6" cy="-9" r="9" fill="var(--color-background-card)"/><circle cx="64" cy="-9" r="9" fill="var(--color-background-card)"/><path d="M60-52l4 43"/></g><g transform="translate(356 52)"><rect width="166" height="160" rx="3" fill="var(--color-border-yellow)"/><path d="M-5 0h176" stroke-width="5"/><rect x="29.88" y="12" width="106.24000000000001" height="20" rx="4" fill="var(--color-background-card)"/><path d="M49.8 22h66.4"/><rect x="12" y="98" width="86.32000000000001" height="42" rx="2" fill="var(--color-background-card)"/><path d="M122 160v-64h32v64" fill="var(--color-background-card)"/><path d="M147 130v5"/><g transform="translate(12 140)"><path d="M8 0v-14h10V0zM9 -18h8" fill="var(--color-border-orange)"/><path d="M26 0v-14h10V0zM27 -18h8" fill="var(--color-border-green)"/><path d="M44 0v-14h10V0zM45 -18h8" fill="var(--color-border-pink)"/><path d="M62 0v-14h10V0zM63 -18h8" fill="var(--color-border-blue)"/></g><path d="M-6 42h29.666666666666668v20a14.833333333333334 14.833333333333334 0 0 1 -29.666666666666668 0z" fill="var(--color-border-teal)"/><path d="M23.666666666666668 42h29.666666666666668v20a14.833333333333334 14.833333333333334 0 0 1 -29.666666666666668 0z" fill="var(--color-background-card)"/><path d="M53.333333333333336 42h29.666666666666668v20a14.833333333333334 14.833333333333334 0 0 1 -29.666666666666668 0z" fill="var(--color-border-teal)"/><path d="M83 42h29.666666666666668v20a14.833333333333334 14.833333333333334 0 0 1 -29.666666666666668 0z" fill="var(--color-background-card)"/><path d="M112.66666666666667 42h29.666666666666668v20a14.833333333333334 14.833333333333334 0 0 1 -29.666666666666668 0z" fill="var(--color-border-teal)"/><path d="M142.33333333333334 42h29.666666666666668v20a14.833333333333334 14.833333333333334 0 0 1 -29.666666666666668 0z" fill="var(--color-background-card)"/></g><g transform="translate(564 212) scale(1.15)"><path d="M0 0v-52M0-24l12-12" stroke-width="4"/><path d="M-28-58a20 20 0 0 1 10-32 22 22 0 0 1 40 2 19 19 0 0 1 6 32 20 20 0 0 1-28 8 20 20 0 0 1-28-10z" fill="var(--color-border-green)"/></g><g transform="translate(612 78)"><rect width="150" height="134" rx="3" fill="var(--color-border-pink)"/><path d="M-5 0h160" stroke-width="5"/><rect x="27" y="12" width="96" height="20" rx="4" fill="var(--color-background-card)"/><path d="M45 22h60"/><rect x="12" y="72" width="78" height="42" rx="2" fill="var(--color-background-card)"/><path d="M106 134v-64h32v64" fill="var(--color-background-card)"/><path d="M131 104v5"/><g transform="translate(12 114)"><path d="M14 -30l-6 5 3 6 3-2v17h12v-17l3 2 3-6-6-5c-2 3-10 3-12 0z" fill="var(--color-border-teal)"/><path d="M42 -30l-6 5 3 6 3-2v17h12v-17l3 2 3-6-6-5c-2 3-10 3-12 0z" fill="var(--color-border-orange)"/></g><path d="M-6 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-border-blue)"/><path d="M21 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-background-card)"/><path d="M48 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-border-blue)"/><path d="M75 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-background-card)"/><path d="M102 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-border-blue)"/><path d="M129 42h27v20a13.5 13.5 0 0 1 -27 0z" fill="var(--color-background-card)"/></g><g transform="translate(786 212)"><path d="M4-14v-24h70l16 14v10z" fill="var(--color-border-green)"/><path d="M2-38c0-24 6-32 20-32h26c14 0 20 10 26 32z" fill="var(--color-border-yellow)"/><path d="M34-70v32M52-38l-2-22h6c6 4 10 12 13 22z" fill="var(--color-background-card)"/><circle cx="22" cy="-10" r="10" fill="var(--color-background-card)"/><circle cx="78" cy="-10" r="10" fill="var(--color-background-card)"/><path d="M22-10h.1M78-10h.1" stroke-width="5"/></g><g transform="translate(904 60)"><rect width="160" height="152" rx="3" fill="var(--color-border-teal)"/><path d="M-5 0h170" stroke-width="5"/><rect x="28.799999999999997" y="12" width="102.4" height="20" rx="4" fill="var(--color-background-card)"/><path d="M48 22h64"/><rect x="12" y="90" width="83.2" height="42" rx="2" fill="var(--color-background-card)"/><path d="M116 152v-64h32v64" fill="var(--color-background-card)"/><path d="M141 122v5"/><g transform="translate(12 132)"><path d="M8 0v-14h10V0zM9 -18h8" fill="var(--color-border-yellow)"/><path d="M26 0v-14h10V0zM27 -18h8" fill="var(--color-border-pink)"/><path d="M44 0v-14h10V0zM45 -18h8" fill="var(--color-border-orange)"/><path d="M62 0v-14h10V0zM63 -18h8" fill="var(--color-border-green)"/></g><path d="M-6 42h28.666666666666668v20a14.333333333333334 14.333333333333334 0 0 1 -28.666666666666668 0z" fill="var(--color-border-pink)"/><path d="M22.666666666666668 42h28.666666666666668v20a14.333333333333334 14.333333333333334 0 0 1 -28.666666666666668 0z" fill="var(--color-background-card)"/><path d="M51.333333333333336 42h28.666666666666668v20a14.333333333333334 14.333333333333334 0 0 1 -28.666666666666668 0z" fill="var(--color-border-pink)"/><path d="M80 42h28.666666666666668v20a14.333333333333334 14.333333333333334 0 0 1 -28.666666666666668 0z" fill="var(--color-background-card)"/><path d="M108.66666666666667 42h28.666666666666668v20a14.333333333333334 14.333333333333334 0 0 1 -28.666666666666668 0z" fill="var(--color-border-pink)"/><path d="M137.33333333333334 42h28.666666666666668v20a14.333333333333334 14.333333333333334 0 0 1 -28.666666666666668 0z" fill="var(--color-background-card)"/></g><g transform="translate(1112 212) scale(0.95)"><path d="M0 0v-52M0-24l12-12" stroke-width="4"/><path d="M-28-58a20 20 0 0 1 10-32 22 22 0 0 1 40 2 19 19 0 0 1 6 32 20 20 0 0 1-28 8 20 20 0 0 1-28-10z" fill="var(--color-border-green)"/></g><path d="M242 74q57 40 114-18M522 56q45 42 90 26M762 82q71 44 142-18"/><circle cx="270" cy="91" r="4" fill="var(--color-border-yellow)"/><circle cx="300" cy="92" r="4" fill="var(--color-border-yellow)"/><circle cx="330" cy="80" r="4" fill="var(--color-border-yellow)"/><circle cx="546" cy="77" r="4" fill="var(--color-border-yellow)"/><circle cx="570" cy="86" r="4" fill="var(--color-border-yellow)"/><circle cx="594" cy="88" r="4" fill="var(--color-border-yellow)"/><circle cx="796" cy="99" r="4" fill="var(--color-border-yellow)"/><circle cx="833" cy="99" r="4" fill="var(--color-border-yellow)"/><circle cx="870" cy="86" r="4" fill="var(--color-border-yellow)"/></g></svg>
+      </div>
+    </section>
+
+    <section id="demo" class="demo wrap">
+      <h2>You're the customer. Say hi.</h2>
+      <p class="sub">Type a question, or tap the camera to share a post. <span>The shop owner's phone updates as you chat.</span></p>
+      <div class="demo-frame"><iframe src="demo.html?embed" title="Shopkeep live demo" loading="lazy"></iframe></div>
+    </section>
+
+    <section class="statement wrap">
+      <h2>Your buyers message at midnight. <span class="dim">Your team replies at 9&nbsp;AM.</span></h2>
+      <dl class="facts">
+        <div><dt>Open 24/7</dt><dd>Every DM answered, day and night</dd></div>
+        <div><dt>Replies in seconds</dt><dd>Price, sizes and stock, right away</dd></div>
+        <div><dt>0% commission on orders</dt><dd>Every rupee goes straight to you</dd></div>
+      </dl>
+    </section>
+
+    <section id="features" class="wrap">
+      <h2>What it does all night</h2>
+      <div class="features">
+        <article class="card wide">
+          <div class="visual blue">
+            <div class="chat">
+              <p class="b them">hi, argentina jersey in XL? how much?</p>
+              <p class="b us">Yes, XL is in stock 👍</p>
+              <p class="b us">Fan version ₹599 or player version ₹899?</p>
+              <p class="b them">player version please</p>
+              <p class="b us">Great. Send your name, phone number and full address with pincode.</p>
+            </div>
+          </div>
+          <h3>Answers every DM in seconds</h3>
+          <p>Price, sizes, stock, COD, delivery time, store address. In your customer's language and your shop's own tone. It never pretends to be a person, and it hands anything tricky to you.</p>
+        </article>
+
+        <article class="card">
+          <div class="visual green">
+            <div class="panel pay">
+              <div class="pay-row"><span class="pay-av">P</span><div><b>Pitchside</b><span>Order PS-1042</span></div></div>
+              <div class="pay-amt">₹1,049</div>
+              <div class="pay-ok"><b>Payment successful</b><span>Order confirmed automatically</span></div>
+            </div>
+          </div>
+          <h3>Takes orders and UPI payments</h3>
+          <p>A payment link opens right inside Instagram. Paid orders confirm themselves. Cash-on-delivery orders wait for your OK. The money goes straight to your own Razorpay account.</p>
+        </article>
+
+        <article class="card">
+          <div class="visual yellow">
+            <ul class="panel checks">
+              <li>98765 12345<span>Valid 10-digit mobile</span></li>
+              <li>Pincode 560038<span>Indiranagar, Bangalore</span></li>
+              <li>City and door number<span>Both present, city matches</span></li>
+              <li class="warn">&ldquo;Bangalore 641002&rdquo;<span>Asked the customer to fix it</span></li>
+            </ul>
+          </div>
+          <h3>Checks every phone number and address</h3>
+          <p>Ten-digit mobile numbers, real pincodes, the city matching the pincode, a door number. Checked with India Post before anything ships.</p>
+        </article>
+
+        <article class="card wide">
+          <div class="visual orange">
+            <div class="panel rows">
+              <p class="rows-head"><b>Good morning</b><span>While you were away</span></p>
+              <div class="row"><span><b>PS-1042</b>Real Madrid · L</span><em class="green">Paid</em><strong>₹1,049</strong></div>
+              <div class="row"><span><b>PS-1043</b>Ferrari F1 · M</span><em class="yellow">COD</em><strong>₹1,019</strong></div>
+              <div class="row"><span><b>Kovai Strikers FC</b>15 team kits</span><em class="blue">Lead</em><strong>Call</strong></div>
+              <p class="rows-foot">13 chats answered · 1 needs you</p>
+            </div>
+          </div>
+          <h3>Your night, ready when you wake up</h3>
+          <p>New orders, payments, team-kit enquiries and complaints wait for you on your Shopkeep home screen, with the chats that need a person on top. WhatsApp alerts are coming soon.</p>
+        </article>
+
+        <article class="card full">
+          <div>
+            <h3>One place for orders, leads and complaints</h3>
+            <p>Confirm COD orders in one tap and the customer is told on Instagram. Mark them shipped with a tracking number and the customer gets that too. Team-kit enquiries are tracked from first message to won.</p>
+          </div>
+          <div class="visual teal">
+            <div class="panel rows">
+              <div class="row"><span><b>PS-1043</b>Karthik · Ferrari F1 · M</span><em class="yellow">Needs review</em></div>
+              <div class="row"><span><b>PS-1042</b>Priya · Real Madrid · L</span><em class="green">Paid</em></div>
+              <div class="row"><span><b>Kovai Strikers FC</b>15 team kits</span><em class="blue">Call 9 AM</em></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- The drawings are the ones from shop setup in the owner app (web/src/lib/scenes.tsx) -->
+    <section id="how" class="wrap">
+      <h2>Live in a day</h2>
+      <ol class="steps">
+        <li><div class="scene purple"><svg class="sk-scene" viewBox="0 0 480 400" aria-hidden="true" focusable="false"><path d="M24 348h432"/><rect x="152" y="36" width="176" height="312" rx="26" fill="var(--color-background-card)"/><path d="M220 54h40"/><circle cx="184" cy="84" r="14" fill="var(--color-border-pink)"/><path d="M208 80h56M208 91h32M152 110h176"/><g class="sk-pop" style="animation-delay:0.3s"><rect x="168" y="126" width="96" height="34" rx="15" fill="var(--color-border-blue)"/><path d="M184 143h62"/></g><g class="sk-pop" style="animation-delay:1.2s"><rect x="206" y="172" width="106" height="34" rx="15" fill="var(--color-border-green)"/><path d="M222 189h72"/></g><g class="sk-pop" style="animation-delay:2.3s"><rect x="168" y="218" width="74" height="34" rx="15" fill="var(--color-border-blue)"/><path d="M184 235h42"/></g><g class="sk-pop" style="animation-delay:3.1s"><rect x="190" y="264" width="122" height="46" rx="15" fill="var(--color-border-green)"/><path d="M206 281h88M206 294h52"/></g><path d="M212 330h56"/><g class="sk-heart" style="animation-delay:0.5s"><path d="M92 190c-16-10-22-18-22-26a11 11 0 0 1 22-4 11 11 0 0 1 22 4c0 8-6 16-22 26z" fill="var(--color-border-pink)"/></g><g class="sk-heart" style="animation-delay:2s"><path d="M394 236c-16-10-22-18-22-26a11 11 0 0 1 22-4 11 11 0 0 1 22 4c0 8-6 16-22 26z" fill="var(--color-border-pink)"/></g><g class="sk-heart" style="animation-delay:3s"><path d="M408 142c-16-10-22-18-22-26a11 11 0 0 1 22-4 11 11 0 0 1 22 4c0 8-6 16-22 26z" fill="var(--color-border-orange)"/></g><path d="M52 348c-10-32 0-48 8-58 8 12 18 28 8 58z" fill="var(--color-border-green)"/><path d="M390 302h52v46h-52zM382 288h68v16h-68zM416 288v60" fill="var(--color-border-yellow)"/></svg></div><h3>1. Connect Instagram</h3><p>Through Meta's official login. We never ask for your password.</p></li>
+        <li><div class="scene pink"><svg class="sk-scene" viewBox="0 0 480 400" aria-hidden="true" focusable="false"><path d="M24 348h432"/><path d="M70 348V84h340v264M52 348h36M392 348h36"/><g class="sk-sway"><path d="M130 84v18l-44 24 15 32 18-8v96h72v-96l18 8 15-32-44-24c-8 14-42 14-50 0" fill="var(--color-border-orange)"/><path d="M140 176h30"/></g><g class="sk-sway" style="animation-delay:-1.3s"><path d="M252 84v18l-8 52 12 20-24 90h86l-24-90 12-20-8-52c-8 16-38 16-46 0" fill="var(--color-border-teal)"/><path d="M256 174h38"/></g><g class="sk-sway" style="animation-delay:-2.6s"><path d="M338 84v18h54l8 142h-32l-8-92-8 92h-30l8-142" fill="var(--color-border-blue)"/><path d="M330 122h63"/></g><path d="M106 316h84v32h-84z" fill="var(--color-border-yellow)"/><path d="M96 304h104v14H96z" fill="var(--color-background-card)"/><path d="M250 348c0-20 10-34 22-34l16 14 46 8v12z" fill="var(--color-border-green)"/><g class="sk-pop" style="animation-delay:0.6s"><path d="M196 214h62l18 20-18 20h-62z" fill="var(--color-border-yellow)"/><path d="M208 224h20M208 232h20M220 224c12 0 12 14-6 14l12 12"/></g><g class="sk-float"><path d="M44 120v20M34 130h20M440 150v20M430 160h20"/></g></svg></div><h3>2. Add your catalogue</h3><p>Type in your products, or import the sheet your team already keeps (Google Sheets or Excel).</p></li>
+        <li><div class="scene yellow"><svg class="sk-scene" viewBox="0 0 480 400" aria-hidden="true" focusable="false"><path d="M24 348h432"/><g transform="translate(176 146)"><path d="M60 22V8"/><circle class="sk-float" cx="60" cy="5" r="6" fill="var(--color-border-orange)"/><path d="M24 122c0-20 12-32 36-32s36 12 36 32v26H24z" fill="var(--color-border-blue)"/><rect x="12" y="22" width="96" height="72" rx="24" fill="var(--color-border-teal)"/><rect x="25" y="37" width="70" height="42" rx="18" fill="var(--color-background-card)"/><g class="sk-blink"><path d="M46 53v5M74 53v5" stroke-width="6"/></g><path d="M52 67c5 5 11 5 16 0"/><path class="sk-wave" d="M94 118c18-4 28-18 32-40" stroke-width="9"/><path d="M26 116c-10 6-14 14-14 26" stroke-width="9"/></g><path d="M84 288h312v60H84z" fill="var(--color-border-orange)"/><path d="M84 302h312"/><path d="M116 246h52v42h-52z" fill="var(--color-border-yellow)"/><path d="M142 246v42"/><g><rect x="318" y="218" width="84" height="42" rx="21" fill="var(--color-border-green)"/><circle cx="381" cy="239" r="14" fill="var(--color-background-card)"/><path d="M360 260v28"/></g><rect class="sk-fall" style="animation-delay:0s" x="48" y="120" width="12" height="18" rx="3" fill="var(--color-border-pink)"/><rect class="sk-fall" style="animation-delay:2.4499999999999997s" x="96" y="60" width="12" height="18" rx="3" fill="var(--color-border-yellow)"/><rect class="sk-fall" style="animation-delay:1.4s" x="140" y="150" width="12" height="18" rx="3" fill="var(--color-border-blue)"/><rect class="sk-fall" style="animation-delay:0.35s" x="176" y="44" width="12" height="18" rx="3" fill="var(--color-border-green)"/><rect class="sk-fall" style="animation-delay:2.8s" x="226" y="84" width="12" height="18" rx="3" fill="var(--color-border-orange)"/><rect class="sk-fall" style="animation-delay:1.75s" x="282" y="40" width="12" height="18" rx="3" fill="var(--color-border-teal)"/><rect class="sk-fall" style="animation-delay:0.7s" x="322" y="128" width="12" height="18" rx="3" fill="var(--color-border-pink)"/><rect class="sk-fall" style="animation-delay:3.15s" x="364" y="62" width="12" height="18" rx="3" fill="var(--color-border-blue)"/><rect class="sk-fall" style="animation-delay:2.0999999999999996s" x="410" y="134" width="12" height="18" rx="3" fill="var(--color-border-yellow)"/><rect class="sk-fall" style="animation-delay:1.0499999999999998s" x="440" y="74" width="12" height="18" rx="3" fill="var(--color-border-green)"/></svg></div><h3>3. Go live tonight</h3><p>Shopkeep answers after hours; your team takes over in the morning, and it steps aside when they reply.</p></li>
       </ol>
     </section>
 
-    <!-- live demo -->
-    <section id="demo" class="demo reveal">
-      <div class="demo-head"><span class="chip">Live demo</span><span>You're the customer. Type a question, or tap the camera to share a post.</span></div>
-      <div class="demo-frame"><iframe src="demo.html?theme=dark" title="Shopkeep live demo" loading="lazy"></iframe></div>
-    </section>
-
-    <!-- problem -->
-    <section class="statement reveal">
-      <p class="kicker">Built for shops that sell in DMs</p>
-      <h2>Your buyers message at midnight.<br /><span class="dim">Your team replies at 9&nbsp;AM.</span></h2>
-      <div class="stats">
-        <div class="stat"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><div><b>Open 24/7</b><span>Every DM answered, day and night</span></div></div>
-        <div class="stat"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z"/></svg></i><div><b>Replies in seconds</b><span>Price, sizes and stock, right away</span></div></div>
-        <div class="stat"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg></i><div><b>0% commission on orders</b><span>Every rupee goes straight to you</span></div></div>
-      </div>
-    </section>
-
-    <!-- features -->
-    <section id="features" class="features">
-      <article class="split reveal">
-        <div class="copy">
-          <span class="chip">Replies</span>
-          <h3>Answers every DM in seconds</h3>
-          <p>Price, sizes, stock, COD, delivery time, store address. In your customer's language and your shop's own tone. It never pretends to be a person, and it hands anything tricky to you.</p>
-        </div>
-        <div class="visual">
-          <div class="chat">
-            <div class="b them">hi, argentina jersey in XL? how much?</div>
-            <div class="b us">Yes, XL is in stock 👍</div>
-            <div class="b us">Fan version ₹599 or player version ₹899?</div>
-            <div class="b them">player version please</div>
-            <div class="b us">Great. Send your name, phone number and full address with pincode.</div>
-          </div>
-        </div>
-      </article>
-
-      <article class="split flip reveal">
-        <div class="copy">
-          <span class="chip">Orders &amp; payments</span>
-          <h3>Takes orders and UPI payments</h3>
-          <p>A payment link opens right inside Instagram. Paid orders confirm themselves. Cash-on-delivery orders wait for your OK. The money goes straight to your own Razorpay account.</p>
-        </div>
-        <div class="visual">
-          <div class="pay">
-            <div class="pay-row"><span class="pay-av">P</span><div><b>Pitchside</b><span>Order PS-1042</span></div></div>
-            <div class="pay-amt">₹1,049</div>
-            <div class="pay-ok"><i>✓</i>Payment successful<br /><small>Order confirmed automatically</small></div>
-          </div>
-        </div>
-      </article>
-
-      <article class="split reveal">
-        <div class="copy">
-          <span class="chip">Checks</span>
-          <h3>Checks every phone number and address</h3>
-          <p>Ten-digit mobile numbers, real pincodes, the city matching the pincode, a door number. Checked with India Post before anything ships.</p>
-        </div>
-        <div class="visual">
-          <ul class="checks">
-            <li><i>✓</i>98765 12345 – valid 10-digit mobile</li>
-            <li><i>✓</i>Pincode 560038 – Indiranagar, Bangalore</li>
-            <li><i>✓</i>City matches the pincode</li>
-            <li><i>✓</i>Door number present</li>
-            <li class="warn"><i>!</i>“Bangalore 641002” – asked the customer to fix it</li>
-          </ul>
-        </div>
-      </article>
-
-      <article class="split flip reveal">
-        <div class="copy">
-          <span class="chip">Your morning</span>
-          <h3>Your night, ready when you wake up</h3>
-          <p>New orders, payments, team-kit enquiries and complaints wait for you on your Shopkeep home screen, with the chats that need a person on top. WhatsApp alerts are coming soon.</p>
-        </div>
-        <div class="visual">
-          <div class="morning">
-            <b>Good morning ☀️</b>
-            <span class="m-sub">While you were away</span>
-            <div class="m-row"><em class="green">Paid</em><span>PS-1042 · Real Madrid · L</span><strong>₹1,049</strong></div>
-            <div class="m-row"><em class="amber">COD</em><span>PS-1043 · Ferrari F1 · M</span><strong>₹1,019</strong></div>
-            <div class="m-row"><em class="blue">Lead</em><span>Kovai Strikers FC · 15 kits</span><strong>Call</strong></div>
-            <div class="m-foot">13 chats answered · 1 needs you</div>
-          </div>
-        </div>
-      </article>
-
-      <article class="split reveal">
-        <div class="copy">
-          <span class="chip">Dashboard</span>
-          <h3>One place for orders, leads and complaints</h3>
-          <p>Confirm COD orders in one tap and the customer is told on Instagram. Mark them shipped with a tracking number and the customer gets that too. Team-kit enquiries are tracked from first message to won.</p>
-        </div>
-        <div class="visual">
-          <div class="dash">
-            <div class="d-row"><b>PS-1043</b><span>Karthik · Ferrari F1 · M</span><em class="amber">Needs review</em></div>
-            <div class="d-row"><b>PS-1042</b><span>Priya · Real Madrid · L</span><em class="green">Paid</em></div>
-            <div class="d-row"><b>Lead</b><span>Kovai Strikers FC · 15 kits</span><em class="blue">Call 9 AM</em></div>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!-- how it works -->
-    <section id="how" class="how reveal">
-      <p class="kicker">How it works</p>
-      <h2>Live in a day</h2>
-      <div class="steps">
-        <div class="step"><span>1</span><h4>Connect Instagram</h4><p>Through Meta's official login. We never ask for your password.</p></div>
-        <div class="step"><span>2</span><h4>Add your catalogue</h4><p>Type in your products, or import the sheet your team already keeps (Google Sheets or Excel).</p></div>
-        <div class="step"><span>3</span><h4>Go live tonight</h4><p>Shopkeep answers after hours; your team takes over in the morning, and it steps aside when they reply.</p></div>
-      </div>
-    </section>
-
-
-    <!-- pricing -->
-    <section id="pricing" class="pricing reveal">
-      <p class="kicker">Pricing</p>
+    <section id="pricing" class="wrap">
       <h2>Simple monthly pricing</h2>
+      <p class="sub">0% commission on every plan. Billed monthly, cancel anytime.</p>
       <div class="plans">
         <div class="plan featured">
           <span class="tag">First 10 shops only</span>
-          <h4>Founding</h4>
+          <h3>Founding</h3>
           <p class="price">₹1,499<span>/month</span></p>
           <p class="note">Price locked for 12 months</p>
           <ul>
@@ -178,10 +172,10 @@
             <li>Everything in Starter</li>
             <li>Direct WhatsApp line to the team</li>
           </ul>
-          <a class="btn go" href="#apply">Claim a founding spot</a>
+          <a class="btn primary" href="#apply">Claim a founding spot</a>
         </div>
         <div class="plan">
-          <h4>Starter</h4>
+          <h3>Starter</h3>
           <p class="price">₹1,999<span>/month</span></p>
           <p class="note">For most Instagram shops</p>
           <ul>
@@ -195,7 +189,7 @@
           <a class="btn" href="#contact">Book a free demo</a>
         </div>
         <div class="plan">
-          <h4>Growth</h4>
+          <h3>Growth</h3>
           <p class="price">₹3,999<span>/month</span></p>
           <p class="note">For busy shops and shops running ads</p>
           <ul>
@@ -208,16 +202,13 @@
           <a class="btn" href="#contact">Book a free demo</a>
         </div>
       </div>
-      <p class="plans-foot">0% commission on every plan. Billed monthly, cancel anytime.</p>
     </section>
 
-    <!-- FAQ -->
-    <section id="apply" class="apply reveal">
-      <div class="apply-copy">
-        <p class="kicker">Founding shops</p>
+    <section id="apply" class="apply wrap">
+      <div>
         <h2>Apply for one of 10 founding spots</h2>
-        <p class="dim">₹1,499 a month, locked for a year, with a 14-day free trial and free setup. Tell us about your shop and we'll message you on WhatsApp.</p>
-        <ul class="apply-points">
+        <p class="sub">₹1,499 a month, locked for a year, with a 14-day free trial and free setup. Tell us about your shop and we'll message you on WhatsApp.</p>
+        <ul class="ticks">
           <li>Takes 30 seconds</li>
           <li>No payment now</li>
           <li>We set it up with you</li>
@@ -231,14 +222,15 @@
         <label>DMs a day<select name="dms_per_day"><option value="">Choose</option><option>under 10</option><option>10–50</option><option>50–200</option><option>200+</option></select></label>
         <label>City<input name="city" maxlength="60" autocomplete="address-level2" placeholder="Optional"></label>
         <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <button class="btn go lg">Apply for a founding spot</button>
+        <button class="btn primary lg">Apply for a founding spot</button>
         <p class="form-msg" role="status" aria-live="polite"></p>
         <p class="form-note">We only use this to contact you about Shopkeep. <a href="/privacy.html">Privacy policy</a></p>
       </form>
     </section>
 
-    <section id="faq" class="faq reveal">
+    <section id="faq" class="faq wrap">
       <h2>Questions</h2>
+      <div class="faq-list">
       <details><summary>Does it pretend to be a person?</summary><p>No. It talks like your staff, but if anyone asks, it says it's your shop's assistant and that your team can take over.</p></details>
       <details><summary>Is my Instagram account safe?</summary><p>Shopkeep connects through Meta's official Instagram Messaging API, reviewed and approved by Meta. You log in with Meta; we never see your password, and you can disconnect any time.</p></details>
       <details><summary>What if it doesn't know the answer?</summary><p>It says so, flags the chat as needing you, and it shows up at the top of your Shopkeep inbox. It never invents prices or products.</p></details>
@@ -247,25 +239,33 @@
       <details><summary>What counts as a conversation?</summary><p>One customer chatting with your shop within 24 hours, however many messages they send. If the same customer comes back another day, that's a new conversation.</p></details>
       <details><summary>What if I go over my limit?</summary><p>Shopkeep keeps replying. We'll message you before you get close, and if it keeps happening we'll talk about moving you to Growth.</p></details>
       <details><summary>How do payments work?</summary><p>UPI payment links through your own Razorpay account. Money goes straight to you, we take no commission, and paid orders confirm automatically.</p></details>
+      </div>
     </section>
 
-    <!-- contact -->
-    <section id="contact" class="final reveal">
-      <h2>Turn every DM into an order</h2>
-      <p class="dim">For shops that sell on Instagram. Book a free 15-minute demo with your own products.</p>
-      <a class="btn go lg" data-whatsapp href="mailto:cogepvt@gmail.com?subject=Shopkeep%20demo">Book on WhatsApp</a>
-      <p class="alt">or email <a href="mailto:cogepvt@gmail.com?subject=Shopkeep%20demo">cogepvt@gmail.com</a></p>
+    <section id="contact" class="wrap">
+      <div class="final">
+        <div>
+          <h2>Turn every DM into an order</h2>
+          <p>For shops that sell on Instagram. Book a free <span class="nowrap">15-minute</span> demo with your own products.</p>
+          <a class="btn primary lg" data-whatsapp href="mailto:cogepvt@gmail.com?subject=Shopkeep%20demo">Book on WhatsApp</a>
+          <p class="alt">or email <a href="mailto:cogepvt@gmail.com?subject=Shopkeep%20demo">cogepvt@gmail.com</a></p>
+        </div>
+        <div class="scene"><svg class="sk-scene" viewBox="0 0 480 400" aria-hidden="true" focusable="false"><path d="M24 348h432"/><path d="M96 172h288v176H96z" fill="var(--color-border-yellow)"/><path d="M120 212h240v76H120z" fill="var(--color-background-card)"/><g transform="translate(176 146)"><path d="M60 22V8"/><circle class="sk-float" cx="60" cy="5" r="6" fill="var(--color-border-orange)"/><path d="M24 122c0-20 12-32 36-32s36 12 36 32v26H24z" fill="var(--color-border-blue)"/><rect x="12" y="22" width="96" height="72" rx="24" fill="var(--color-border-teal)"/><rect x="25" y="37" width="70" height="42" rx="18" fill="var(--color-background-card)"/><g class="sk-blink"><path d="M46 53v5M74 53v5" stroke-width="6"/></g><path d="M52 67c5 5 11 5 16 0"/><path class="sk-wave" d="M94 118c18-4 28-18 32-40" stroke-width="9"/><path d="M26 116c-10 6-14 14-14 26" stroke-width="9"/></g><path d="M84 288h312v60H84z" fill="var(--color-border-orange)"/><path d="M84 302h312"/><path d="M78 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-border-pink)"/><path d="M114 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-background-card)"/><path d="M150 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-border-pink)"/><path d="M186 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-background-card)"/><path d="M222 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-border-pink)"/><path d="M258 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-background-card)"/><path d="M294 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-border-pink)"/><path d="M330 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-background-card)"/><path d="M366 120h36v30a18 18 0 0 1 -36 0z" fill="var(--color-border-pink)"/><g class="sk-pop" style="animation-delay:0.3s"><path d="M48 74l-14 14v-16" fill="var(--color-border-blue)"/><rect x="26" y="36" width="132" height="40" rx="14" fill="var(--color-border-blue)"/><path d="M42 51h100M42 62h60"/></g><g class="sk-pop" style="animation-delay:1.4s"><path d="M428 98l14 14v-16" fill="var(--color-border-green)"/><rect x="312" y="60" width="138" height="40" rx="14" fill="var(--color-border-green)"/><path d="M328 75h106M328 86h63.599999999999994"/></g><g class="sk-float"><path d="M232 48v20M222 58h20"/></g><path d="M44 348c-10-32 0-48 8-58 8 12 18 28 8 58zM436 348c-10-32 0-48 8-58 8 12 18 28 8 58z" fill="var(--color-border-green)"/></svg></div>
+      </div>
     </section>
   </main>
 
   <footer class="foot">
-    <span class="foot-brand"><span class="wordmark">shopkeep</span> <em>by <a href="https://www.cogestudio.me">CoGe</a></em></span>
-    <nav>
-      <a href="/app/">Sign in</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="https://www.instagram.com/coge.in/">Instagram</a>
-      <a href="mailto:cogepvt@gmail.com">Contact</a>
-    </nav>
+    <div class="foot-row">
+      <span><a class="wordmark" href="#top">shopkeep</a> by <a href="https://www.cogestudio.me">CoGe</a></span>
+      <nav aria-label="Footer">
+        <a href="/app/">Sign in</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://www.instagram.com/coge.in/">Instagram</a>
+        <a href="mailto:cogepvt@gmail.com">Contact</a>
+      </nav>
+    </div>
+    <svg class="street-art" viewBox="0 36 1160 178" aria-hidden="true" focusable="false"><use href="#street" /></svg>
   </footer>
 
   <script>
@@ -302,9 +302,9 @@
         btn.textContent = "Apply for a founding spot";
       }
     });
-    // fade sections in as they scroll into view
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.12 });
-    document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+    // the drawings only move while they're on screen
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("is-moving", e.isIntersecting)));
+    document.querySelectorAll(".sk-scene").forEach((el) => io.observe(el));
   </script>
 </body>
 </html>
