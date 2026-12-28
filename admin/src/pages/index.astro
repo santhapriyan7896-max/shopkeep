@@ -1,22 +1,24 @@
 ---
-import "../styles/admin.css";
 import { App } from "../components/App";
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Shopkeep admin</title>
     <link rel="icon" href="/shopkeep-logo.svg" />
+    <style is:inline>
+      /* The same base size as the owner app (web/index.html): everything scales from it. */
+      html {
+        font-size: clamp(115%, 80% + min(0.5vw, 0.85vh), 150%);
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+    </style>
   </head>
   <body>
-    <App client:only="react">
-      <div slot="fallback" class="boot" role="status" aria-label="Loading">
-        <div class="boot-mark"><span></span><span></span><span></span></div>
-        <div class="boot-word wordmark">shopkeep</div>
-      </div>
-    </App>
+    <App client:only="react" />
   </body>
 </html>

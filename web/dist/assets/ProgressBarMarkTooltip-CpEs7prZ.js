@@ -1,1 +1,0 @@
-import{$r as e,qs as t}from"./index-DBiK29Ig.js";var n=t();function r({content:t,children:r}){return n.jsx(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

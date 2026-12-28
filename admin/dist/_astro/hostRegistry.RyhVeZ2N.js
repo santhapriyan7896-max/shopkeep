@@ -1,0 +1,1 @@
+import{v as e,y as t}from"./touchEndMark.Bpdr1iO_.js";var n=e(t(`gestures/host`,1),()=>new WeakMap);export{n as t};

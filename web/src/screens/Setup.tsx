@@ -24,6 +24,7 @@ import { api, type Product } from "../lib/api";
 import { useLoad, useSession, useUi } from "../lib/app";
 import { rupees } from "../lib/format";
 import { connectInstagram, useInstagramResult } from "../lib/instagram";
+import { LocationField } from "../lib/location";
 import { LogoPicker } from "../lib/logo";
 import { COMPACT, Loaded } from "../lib/parts";
 import { Razorpay } from "../lib/payments";
@@ -117,7 +118,7 @@ function FullScreen({ title, sub, scene, tint, action, onAction, skip, children,
               <LayoutHeader>
                 <VStack gap={3}>
                   <HStack gap={3} hAlign="between" vAlign="center">
-                    <Text type="large" weight="bold">shopkeep</Text>
+                    <Text type="display-3" size={isCompact ? "xl" : undefined} weight="bold">shopkeep</Text>
                     <HStack gap={3} vAlign="center">
                       {step > 0 && <Text color="secondary" hasTabularNumbers>{step} of {last}</Text>}
                       <Button label={step === last ? "Close" : "Do this later"} variant="ghost" size="sm" href="#home" />
@@ -212,7 +213,7 @@ function ShopStep({ now, set, frame, next }: StepProps) {
           <TextInput label="What do you sell?" size="lg" isRequired placeholder="e.g. Football jerseys, boots and team kits" value={now.about} onChange={(about) => set({ about })} width="100%" />
           <Suggestions label="Common answers" options={["Clothing", "Shoes", "Jewellery", "Beauty", "Food and sweets", "Gifts"]} value={now.about} onPick={(about) => set({ about })} />
         </VStack>
-        <TextInput label="City or area" size="lg" isOptional placeholder="e.g. Andheri West, Mumbai" value={now.location} onChange={(location) => set({ location })} width="100%" />
+        <LocationField value={now.location} onChange={(location) => set({ location })} />
       </VStack>
     ),
   });

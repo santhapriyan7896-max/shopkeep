@@ -1,7 +1,7 @@
 // What the admin API sends. Dates named *_on, today and covers_until are "YYYY-MM-DD" in
 // India time; the rest are timestamps.
 export type BillingStatus = "free" | "trial" | "active" | "due" | "stopped" | "paused";
-export interface Billing {
+export type Billing = {
   status: BillingStatus;
   replies: boolean;
   due_on: string | null;
@@ -10,7 +10,7 @@ export interface Billing {
   plan_label: string | null;
   price: number | null;
 }
-export interface Shop {
+export type Shop = {
   id: string;
   name: string;
   email: string | null;
@@ -30,8 +30,8 @@ export interface Shop {
   limit: number | null;
   billing: Billing;
 }
-export interface Plan { id: string; label: string; limit: number; price: number }
-export interface Lead {
+export type Plan = { id: string; label: string; limit: number; price: number }
+export type Lead = {
   id: string;
   shop_name: string;
   instagram: string;
@@ -45,7 +45,7 @@ export interface Lead {
   source: string;
   created_at: string;
 }
-export interface Payment {
+export type Payment = {
   id: string;
   shop_id: string | null;
   shop_name: string | null;
@@ -58,7 +58,7 @@ export interface Payment {
   subscription_id: string | null;
   note: string;
 }
-export interface Invite {
+export type Invite = {
   id: string;
   shop_name: string;
   plan: string | null;
@@ -70,12 +70,12 @@ export interface Invite {
   status: "open" | "used" | "expired";
   url: string | null;
 }
-export interface AiUsage {
+export type AiUsage = {
   ai: { provider: string; model: string; via: string | null } | null;
   today: { requests: number; shops: number; demo: number; startup: number; errors: number; limit_hits: number };
   days: { day: string; requests: number; limit_hits: number }[];
 }
-export interface Data {
+export type Data = {
   today: string;
   shops: Shop[];
   plans: Plan[];

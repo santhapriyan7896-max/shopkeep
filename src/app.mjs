@@ -15,6 +15,7 @@ import { EventEmitter } from "node:events";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { makeCrypto, hashPassword, checkPassword, hmacMatches } from "./crypto.mjs";
 import { makeInstagram, parseWebhook } from "./instagram.mjs";
+import { makePlaces } from "./places.mjs";
 import { makeRazorpay } from "./razorpay.mjs";
 import { makeInbox } from "./inbox.mjs";
 import * as repo from "./repo.mjs";
@@ -31,6 +32,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   const publicUrl = String(config.publicUrl || "").replace(/\/$/, "");
   const ig = makeInstagram({ mode: config.igMode, appId: config.igAppId, appSecret: config.igAppSecret, configId: config.igConfigId, redirectUri: `${publicUrl}/auth/instagram/callback`, version: config.igApiVersion, fetchImpl, retryDelayMs: config.igRetryDelayMs });
   const rzp = makeRazorpay({ fetchImpl });
+  const placeAt = makePlaces({ fetchImpl });
   const bus = new EventEmitter();
   bus.setMaxListeners(0);
   const emit = (shopId, kind) => bus.emit(`shop:${shopId}`, kind);
@@ -433,6 +435,19 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       const updated = await repo.updateShop(db, sid, { name: b.name ? String(b.name).slice(0, 80) : undefined, settings, botEnabled: typeof b.bot_enabled === "boolean" ? b.bot_enabled : undefined, orderPrefix: prefix });
       emit(sid, "settings");
       return send(res, 200, { shop: await shopView(updated) });
+    }
+
+    // "Use my location" in shop setup. The position is only used to find the name; it isn't stored.
+    if (path === "/location" && method === "POST") {
+      if (limited(req, "location", 10)) throw fail(429, "Too many tries, wait a minute");
+      const { latitude, longitude } = await jsonBody(req);
+      if (!(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) || typeof latitude !== "number" || typeof longitude !== "number") throw fail(400, "That isn't a location");
+      const name = await placeAt(latitude, longitude).catch((err) => {
+        log.warn("Location lookup failed:", err.message);
+        throw fail(502, "Couldn't look up your area right now. Type it instead.");
+      });
+      if (!name) throw fail(404, "Couldn't name this place. Type your area instead.");
+      return send(res, 200, { name });
     }
 
     if (path === "/shop/logo" && method === "GET") {

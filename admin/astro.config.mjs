@@ -8,5 +8,9 @@ export default defineConfig({
   outDir: "./dist",
   integrations: [react()],
   devToolbar: { enabled: false },
-  vite: { server: { proxy: { "/api": process.env.SHOPKEEP_URL || "http://localhost:3033" } } },
+  vite: {
+    // The panel uses the owner app's look and parts (../web/src). One copy of each package for both.
+    resolve: { dedupe: ["react", "react-dom", "@astryxdesign/core", "@astryxdesign/theme-neutral", "@stylexjs/stylex", "lucide-react"] },
+    server: { proxy: { "/api": process.env.SHOPKEEP_URL || "http://localhost:3033" } },
+  },
 });

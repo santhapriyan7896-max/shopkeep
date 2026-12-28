@@ -1,19 +1,5 @@
+import { api } from "./shared";
 import type { Data, Lead, Payment, Plan, Shop } from "./types";
-
-export class SignedOut extends Error {}
-
-type Method = "GET" | "POST" | "DELETE";
-export async function api<T = unknown>(path: string, method: Method = "GET", body: unknown = {}): Promise<T> {
-  const r = await fetch("/api/v1" + path, {
-    method,
-    credentials: "same-origin",
-    ...(method === "GET" ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && !path.startsWith("/auth/")) throw new SignedOut("Please sign in");
-  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
-  return data as T;
-}
 
 export async function loadAll(): Promise<Data> {
   const [s, a, p] = await Promise.all([
@@ -23,3 +9,5 @@ export async function loadAll(): Promise<Data> {
   ]);
   return { today: s.today, shops: s.shops, plans: s.plans, leads: a.applications, statuses: a.statuses, payments: p.payments, webhook: p.webhook };
 }
+export const post = <T,>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
+export const del = (path: string) => api(path, { method: "DELETE" });

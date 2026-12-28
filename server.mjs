@@ -478,7 +478,8 @@ const isPage = (p) => !/^\/(api|webhooks|auth|healthz)(\/|$)/.test(p);
 
 // The React owner app. Its build is committed, so run `npm run web:build` after changing web/. Without a build, /app/ is the older app in app/.
 const NEW_APP = path.join(here, "web", "dist");
-const hasNewApp = await fs.access(path.join(NEW_APP, "index.html")).then(() => true, () => false);
+// OWNER_APP=old npm start shows the older app instead.
+const hasNewApp = process.env.OWNER_APP !== "old" && await fs.access(path.join(NEW_APP, "index.html")).then(() => true, () => false);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");

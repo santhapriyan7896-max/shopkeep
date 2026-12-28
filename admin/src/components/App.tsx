@@ -1,6 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { api, loadAll, SignedOut } from "../lib/api";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
+import "@astryxdesign/theme-neutral/fonts.css";
+import "../../../web/src/theme/shopkeep.css";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Center } from "@astryxdesign/core/Center";
+import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
+import { Icon } from "@astryxdesign/core/Icon";
+import { LayerProvider } from "@astryxdesign/core/Layer";
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { VStack } from "@astryxdesign/core/VStack";
+import { ChevronsUpDown, IndianRupee, ListTodo, LogOut, Store, UsersRound, Wrench, type LucideIcon } from "lucide-react";
+import { loadAll, post } from "../lib/api";
+import { api, Appearance, COMPACT, MODES, UiProvider, useAppearance, useUi, whenSignedOut } from "../lib/shared";
 import { todos } from "../lib/todos";
 import type { Data } from "../lib/types";
 import { Leads } from "./Leads";
@@ -9,63 +27,68 @@ import { Payments } from "./Payments";
 import { Shops } from "./Shops";
 import { Today } from "./Today";
 import { Tools } from "./Tools";
-import { Button, Dialog, PanelContext } from "./ui";
-import type { Panel } from "./ui";
+import { PanelContext, usePanel } from "./ui";
 
-const SCREENS = {
-  today: { label: "Today", Screen: Today, icon: <path d="M5 12l5 5L20 7" /> },
-  leads: { label: "Leads", Screen: Leads, icon: <path d="M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0" /> },
-  shops: { label: "Shops", Screen: Shops, icon: <path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M10 20v-6h4v6" /> },
-  payments: { label: "Payments", Screen: Payments, icon: <path d="M7 5h10M7 9h10M14 5c0 5-3 7-7 7l7 8" /> },
-  tools: { label: "Tools", Screen: Tools, icon: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></> },
+const SCREENS: Record<string, { label: string; icon: LucideIcon; Screen: ComponentType }> = {
+  today: { label: "Today", icon: ListTodo, Screen: Today },
+  leads: { label: "Leads", icon: UsersRound, Screen: Leads },
+  shops: { label: "Shops", icon: Store, Screen: Shops },
+  payments: { label: "Payments", icon: IndianRupee, Screen: Payments },
+  tools: { label: "Tools", icon: Wrench, Screen: Tools },
 };
-type ScreenId = keyof typeof SCREENS;
-const fromHash = (): ScreenId => {
+const fromHash = () => {
   const id = location.hash.slice(1);
-  return id in SCREENS ? (id as ScreenId) : "today";
+  return Object.hasOwn(SCREENS, id) ? id : "today";
 };
 
-// A popover sits above open dialogs, so messages are never hidden behind one.
-const showToast = (el: HTMLDivElement | null) => el?.showPopover();
+export function App() {
+  return (
+    <Appearance>
+      <LayerProvider>
+        <UiProvider>
+          <Gate />
+        </UiProvider>
+      </LayerProvider>
+    </Appearance>
+  );
+}
 
-const Splash = () => (
-  <div className="boot" role="status" aria-label="Loading">
-    <div className="boot-mark"><span /><span /><span /></div>
-    <div className="boot-word wordmark">shopkeep</div>
-  </div>
-);
+const Loading = () => <Center minHeight="100dvh"><Spinner aria-label="Loading" /></Center>;
 
 /** Signed out → sign-in form. Signed in as an admin → the panel. */
-export function App() {
+function Gate() {
   const [auth, setAuth] = useState<{ state: "checking" | "out" | "in"; email?: string; message?: string }>({ state: "checking" });
   const check = useCallback(async () => {
     try {
       const me = await api<{ user: { email: string; is_admin: boolean } }>("/me");
       setAuth(me.user.is_admin ? { state: "in", email: me.user.email } : { state: "out", message: "This account isn't a Shopkeep admin." });
     } catch (err) {
-      setAuth({ state: "out", message: err instanceof SignedOut ? "" : (err as Error).message });
+      // Not signed in: whenSignedOut below has already shown the form.
+      setAuth((a) => (a.state === "out" ? a : { state: "out", message: (err as Error).message }));
     }
   }, []);
-  useEffect(() => void check(), [check]);
-  if (auth.state === "checking") return <Splash />;
+  useEffect(() => {
+    whenSignedOut(() => setAuth({ state: "out" }));
+    void check();
+  }, [check]);
+  if (auth.state === "checking") return <Loading />;
   if (auth.state === "out") return <Login message={auth.message} onSignedIn={check} />;
-  return <PanelApp email={auth.email ?? ""} onSignedOut={() => setAuth({ state: "out" })} />;
+  return <Panel email={auth.email ?? ""} onSignedOut={() => setAuth({ state: "out" })} />;
 }
 
-function PanelApp({ email, onSignedOut }: { email: string; onSignedOut: () => void }) {
+function Panel({ email, onSignedOut }: { email: string; onSignedOut: () => void }) {
+  const { run } = useUi();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [screen, setScreen] = useState<ScreenId>(fromHash);
-  const [note, setNote] = useState<{ text: string; bad: boolean; id: number } | null>(null);
-  const [dialogs, setDialogs] = useState<{ id: number; node: ReactNode; close: () => void }[]>([]);
+  const [screen, setScreen] = useState(fromHash);
+  const [windows, setWindows] = useState<{ id: number; node: ReactNode }[]>([]);
+  const isTopBar = useMediaQuery(COMPACT);
   const seq = useRef(0);
   const latest = useRef(0);
   const loadedAt = useRef(0);
 
   const refresh = useCallback(async () => {
     const mine = ++latest.current;
-    setLoading(true);
     try {
       const next = await loadAll();
       if (mine !== latest.current) return; // a newer load is on its way
@@ -73,18 +96,14 @@ function PanelApp({ email, onSignedOut }: { email: string; onSignedOut: () => vo
       setData(next);
       setFailed("");
     } catch (err) {
-      if (err instanceof SignedOut) return onSignedOut();
       if (mine === latest.current) setFailed((err as Error).message);
-    } finally {
-      if (mine === latest.current) setLoading(false);
     }
-  }, [onSignedOut]);
+  }, []);
 
   // Changing screens shows what we have at once and updates it in the background.
   useEffect(() => {
     const go = () => {
       setScreen(fromHash());
-      scrollTo(0, 0);
       void refresh();
     };
     const back = () => document.visibilityState === "visible" && Date.now() - loadedAt.current > 60_000 && void refresh();
@@ -92,87 +111,73 @@ function PanelApp({ email, onSignedOut }: { email: string; onSignedOut: () => vo
     addEventListener("hashchange", go);
     document.addEventListener("visibilitychange", back);
     return () => {
+      latest.current++;
       removeEventListener("hashchange", go);
       document.removeEventListener("visibilitychange", back);
     };
   }, [refresh]);
-  useEffect(() => {
-    if (!note) return;
-    const t = setTimeout(() => setNote(null), note.bad ? 6000 : 3500);
-    return () => clearTimeout(t);
-  }, [note]);
 
-  const actions = useMemo<Omit<Panel, "data">>(() => {
-    const toast: Panel["toast"] = (text, bad = false) => setNote({ text, bad, id: ++seq.current });
-    const run: Panel["run"] = async (fn) => {
-      try {
-        await fn();
-        return true;
-      } catch (err) {
-        if (err instanceof SignedOut) onSignedOut();
-        else toast((err as Error).message, true);
-        return false;
-      }
-    };
-    const push = (render: (close: () => void) => ReactNode, onClosed?: () => void) => {
-      const id = ++seq.current;
-      const close = () => {
-        setDialogs((list) => list.filter((d) => d.id !== id));
-        onClosed?.();
-      };
-      setDialogs((list) => [...list, { id, node: render(close), close }]);
-    };
-    return {
+  const actions = useMemo(
+    () => ({
       refresh,
-      toast,
-      run,
-      open: (render) => push(render),
-      confirm: (title, text, yes) =>
-        new Promise<boolean>((resolve) => {
-          push(
-            (close) => (
-              <>
-                <h2>{title}</h2>
-                <p className="muted">{text}</p>
-                <div className="dlg-foot"><Button onClick={close}>Back</Button><Button kind="primary" onClick={() => (resolve(true), close())}>{yes}</Button></div>
-              </>
-            ),
-            () => resolve(false), // no effect after a yes
-          );
-        }),
-      signOut: async () => {
-        if (await run(() => api("/auth/logout", "POST"))) onSignedOut();
+      open: (render: (close: () => void) => ReactNode) => {
+        const id = ++seq.current;
+        setWindows((list) => [...list, { id, node: render(() => setWindows((l) => l.filter((d) => d.id !== id))) }]);
       },
-    };
-  }, [refresh, onSignedOut]);
+      signOut: () => run(async () => (await post("/auth/logout"), onSignedOut())),
+    }),
+    [refresh, run, onSignedOut],
+  );
 
-  if (!data) return failed ? <div className="auth"><div className="auth-card"><h1>Couldn't load the panel</h1><p className="muted">{failed}</p><Button kind="primary" onClick={refresh}>Try again</Button></div></div> : <Splash />;
-  const count = todos(data).length;
-  const { Screen } = SCREENS[screen];
+  const problem = failed && <Banner status="error" title={`${data ? "Couldn't update" : "Couldn't load the panel"}: ${failed}`} endContent={<Button label="Try again" size="sm" onClick={refresh} />} />;
+  if (!data) return problem ? <Center minHeight="100dvh" padding={4}>{problem}</Center> : <Loading />;
+  const { Screen } = SCREENS[screen]!;
   return (
-    <PanelContext value={{ ...actions, data }}>
-      {loading && <div className="loadbar" />}
-      <div className="shell">
-        <aside className="side">
-          <div className="side-brand"><span className="wordmark">shopkeep</span><span className="tag">Admin</span></div>
-          <nav className="nav">
-            {(Object.keys(SCREENS) as ScreenId[]).map((id) => (
-              <a key={id} href={`#${id}`} className={id === screen ? "on" : ""} aria-current={id === screen ? "page" : undefined}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">{SCREENS[id].icon}</svg>
-                {SCREENS[id].label}
-                {id === "today" && count > 0 && <em>{count}</em>}
-              </a>
-            ))}
-          </nav>
-          <div className="side-foot"><span title={email}>{email}</span><button className="link" onClick={actions.signOut}>Sign out</button></div>
-        </aside>
-        <main className="main" key={screen}>
-          {failed && <p className="warn">Couldn't update: {failed} <button className="link" onClick={refresh}>Try again</button></p>}
-          <Screen />
-        </main>
-      </div>
-      {dialogs.map((d) => <Dialog key={d.id} onClose={d.close}>{d.node}</Dialog>)}
-      {note && <div key={note.id} className={`toast${note.bad ? " err" : ""}`} role="status" popover="manual" ref={showToast}>{note.text}</div>}
+    <PanelContext value={{ ...actions, data, email }}>
+      <AppShell variant="section" banner={problem || undefined} mobileNav={{ breakpoint: "lg" }} sideNav={<Sidebar screen={screen} isTopBar={isTopBar} />}>
+        <Screen key={screen} />
+      </AppShell>
+      {windows.map((d) => <WindowSlot key={d.id}>{d.node}</WindowSlot>)}
     </PanelContext>
+  );
+}
+const WindowSlot = ({ children }: { children: ReactNode }) => children;
+
+function Sidebar({ screen, isTopBar }: { screen: string; isTopBar: boolean }) {
+  const { data, signOut } = usePanel();
+  const count = todos(data).length;
+  return (
+    <SideNav
+      header={<SideNavHeading heading={isTopBar ? "Shopkeep admin" : "Admin"} superheading={isTopBar ? undefined : "shopkeep"} headingHref="#today" />}
+      footer={
+        <VStack>
+          {isTopBar ? <SideNavItem label="Sign out" icon={LogOut} onClick={() => void signOut()} /> : <Account />}
+        </VStack>
+      }
+    >
+      <SideNavSection title="Screens" isHeaderHidden>
+        {Object.entries(SCREENS).map(([id, s]) => (
+          <SideNavItem key={id} label={s.label} icon={s.icon} href={`#${id}`} isSelected={id === screen} endContent={id === "today" && count > 0 ? <Badge label={count} /> : undefined} />
+        ))}
+      </SideNavSection>
+    </SideNav>
+  );
+}
+
+function Account() {
+  const { email, signOut } = usePanel();
+  const { mode, setMode } = useAppearance();
+  return (
+    <DropdownMenu
+      placement="above"
+      renderTrigger={(trigger) => (
+        <SideNavItem {...trigger} onClick={(e) => trigger.onClick(e as React.MouseEvent<HTMLElement>)} label={email} icon={<Avatar name={email} size="xsm" />} endContent={<Icon icon={ChevronsUpDown} size="sm" color="secondary" />} />
+      )}
+      items={[
+        { label: "Appearance", items: MODES.map((m) => ({ label: m.label, endContent: m.id === mode ? "✓" : undefined, onClick: () => setMode(m.id) })) },
+        { type: "divider" },
+        { label: "Sign out", onClick: () => void signOut() },
+      ]}
+    />
   );
 }

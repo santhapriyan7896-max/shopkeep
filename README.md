@@ -84,6 +84,9 @@ Built by [Santhapriyan B R](https://github.com/santhapriyan7896-max).
 `admin/` is an Astro page with a React app (TypeScript). The server serves the built files in
 `admin/dist`, which are committed, so Render needs no extra build step.
 
+It uses the owner app's theme and parts from `web/src` (listed in `admin/src/lib/shared.ts`), so both
+apps look alike. After changing those, rebuild both apps. Run `npm ci` in the main folder first.
+
 ```
 npm start                       # Shopkeep server, for the API
 cd admin && npm ci && npm run dev   # panel with live reload at http://localhost:4321/admin/

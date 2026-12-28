@@ -1,0 +1,1 @@
+var e=[[`blockStart`,`--astryx-layer-inset-block-start`],[`blockEnd`,`--astryx-layer-inset-block-end`],[`inlineStart`,`--astryx-layer-inset-inline-start`],[`inlineEnd`,`--astryx-layer-inset-inline-end`]];function t(e){return typeof e==`number`?`${e}px`:e}function n(n){let r={};if(n)for(let[i,a]of e){let e=n[i];e!=null&&e!==``&&(r[a]=t(e))}return r}export{n as t};

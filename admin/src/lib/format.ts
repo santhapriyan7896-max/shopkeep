@@ -22,14 +22,13 @@ export const waLink = (phone: string, text = "") => `https://wa.me/${phone ? "91
 export const igLink = (handle: string) => `https://instagram.com/${encodeURIComponent(handle)}`;
 export const igDmLink = (handle: string) => `https://ig.me/m/${encodeURIComponent(handle)}`;
 
-export type Tone = "" | "green" | "amber" | "red" | "blue";
-export const STATUS: Record<Billing["status"], [string, Tone]> = {
-  free: ["Not billed", ""],
-  trial: ["Trial", "blue"],
-  active: ["Paid", "green"],
-  due: ["Payment due", "amber"],
-  stopped: ["Stopped: unpaid", "red"],
-  paused: ["Paused by you", "red"],
+export const STATUS: Record<Billing["status"], [string, "neutral" | "accent" | "success" | "warning" | "error"]> = {
+  free: ["Not billed", "neutral"],
+  trial: ["Trial", "accent"],
+  active: ["Paid", "success"],
+  due: ["Payment due", "warning"],
+  stopped: ["Stopped: unpaid", "error"],
+  paused: ["Paused by you", "error"],
 };
 export function dueLine(b: Billing, today: string) {
   if (!b.due_on || !b.stops_on) return "No payment date set";

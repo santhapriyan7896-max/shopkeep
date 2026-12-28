@@ -1,0 +1,1 @@
+var e={left:{x:-1,y:0},right:{x:1,y:0},up:{x:0,y:-1},down:{x:0,y:1}};function t(t,n,r){if(t===`any`)return`begin`;let i=t===`horizontal`||t===`left`||t===`right`,a=i?r.x:r.y,o=Math.abs(i?r.y:r.x),s=Math.abs(a);if(s>n*o){let n=e[t],r=n==null?0:n.x+n.y;return r===0||Math.sign(a)===r?`begin`:`fail`}return o*Math.min(1,n)>s?`fail`:`wait`}export{t as n,e as t};

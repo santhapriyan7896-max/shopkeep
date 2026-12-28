@@ -1,0 +1,1 @@
+import{$r as e,qs as t}from"./index-CRk0E8m8.js";var n=t();function r({content:t,children:r}){return n.jsx(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};
