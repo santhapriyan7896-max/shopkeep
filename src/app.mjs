@@ -474,6 +474,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       const [st, usage] = await Promise.all([repo.stats(db, sid), repo.usage(db, shop)]);
       return send(res, 200, { ...st, usage });
     }
+    if (path === "/analytics" && method === "GET") return send(res, 200, await repo.analytics(db, sid, url.searchParams.get("days") === "30" ? 30 : 7));
 
     // products
     if (path === "/products" && method === "GET") return send(res, 200, { products: await repo.listProducts(db, sid) });

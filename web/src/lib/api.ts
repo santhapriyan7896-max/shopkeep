@@ -25,6 +25,12 @@ export type Stats = {
   orders_24h: number; revenue_24h: number; to_review: number; needs_human: number; new_leads: number; products: number;
   usage: { used: number; limit: number | null; plan_label?: string } | null;
 };
+export type Analytics = {
+  days: number; sales: number; orders: number; customers: number;
+  before: { sales: number; orders: number }; // the same number of days before these
+  daily: { day: string; sales: number; orders: number }[]; // oldest first
+  products: { name: string; sold: number; sales: number }[];
+};
 export type Alert = { id: string; title: string; body: string | null; read: boolean; created_at: string; conversation_id: string | null; order_id: string | null };
 export type Product = {
   id: string; name: string; category: string | null; description: string | null; active: boolean;

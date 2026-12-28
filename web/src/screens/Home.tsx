@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -12,12 +13,13 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Circle, MessageCircle, ShoppingBag } from "lucide-react";
 import { behind, CornerArt, SpotArt, type Corner } from "../lib/art";
-import { api, type Alert, type Product, type Stats } from "../lib/api";
+import { api, type Alert, type Analytics, type Product, type Stats } from "../lib/api";
+import { AnalyticsBlock, AnalyticsLoading } from "../lib/analytics";
 import { useLoad, useSession } from "../lib/app";
 import { ago, num, rupees } from "../lib/format";
 import { Line, Loading, Rows } from "../lib/loading";
 import { ActionButton, Block, Loaded, Page } from "../lib/parts";
-import { setupDone } from "../lib/setup";
+import { isSetupDone, setupDone } from "../lib/setup";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -30,12 +32,15 @@ export function Home() {
     const [stats, { alerts }, { products }] = await Promise.all([api<Stats>("/stats"), api<{ alerts: Alert[] }>("/alerts"), api<{ products: Product[] }>("/products")]);
     return { stats, alerts, products };
   });
+  const [days, setDays] = useState("7");
+  const analytics = useLoad(() => api<Analytics>(`/analytics?days=${days}`), [days]);
   return (
     <Page title={`Good ${greeting()}, ${me.user.name?.split(" ")[0] || "there"}`} sub="Here's how your shop is doing today." hasStreet>
       <Loaded from={home} loading={<HomeLoading />}>
         {({ stats, alerts, products }) => {
           // With COD off, the card stays only while older COD orders still need a check.
           const showCod = me.shop.settings.payments.cod || stats.to_review > 0;
+          const hasSetup = !isSetupDone(me.shop, products.length);
           return (
           <VStack gap={4}>
             {!me.ai && <Banner status="warning" title="No AI key on the server" description="The assistant can't reply until GEMINI_API_KEY or ANTHROPIC_API_KEY is added." />}
@@ -45,9 +50,10 @@ export function Home() {
               {showCod && <Stat art="parcel" label="COD to review" value={num(stats.to_review)} href="#orders" isUrgent={stats.to_review > 0} />}
               <Stat art="bubble" label="Chats needing you" value={num(stats.needs_human)} href="#inbox" isUrgent={stats.needs_human > 0} />
             </Grid>
+            <AnalyticsBlock from={analytics} days={days} onDays={setDays} />
             <Usage usage={stats.usage} />
-            <Grid columns={{ minWidth: 320, max: 2 }} gap={4}>
-              <SetupList productCount={products.length} />
+            <Grid columns={hasSetup ? { minWidth: 320, max: 2 } : 1} gap={4}>
+              {hasSetup && <SetupList productCount={products.length} />}
               <Block
                 height="100%"
                 title="Activity"
@@ -82,7 +88,9 @@ export function Home() {
 
 // The same cards in the same places. What's already known is shown; only the numbers and lists are outlines.
 function HomeLoading() {
-  const showCod = useSession().me.shop.settings.payments.cod;
+  const { shop } = useSession().me;
+  const showCod = shop.settings.payments.cod;
+  const hasSetup = !isSetupDone(shop, 1); // the number of products isn't in yet; like the menu, expect some
   return (
     <Loading>
       <Grid columns={{ minWidth: 140, max: showCod ? 4 : 3 }} gap={4}>
@@ -91,9 +99,10 @@ function HomeLoading() {
         {showCod && <Stat art="parcel" label="COD to review" href="#orders" />}
         <Stat art="bubble" label="Chats needing you" href="#inbox" />
       </Grid>
+      <Block title="Sales"><AnalyticsLoading /></Block>
       <Block title={usageTitle()}><Line width="100%" size="0.5rem" /></Block>
-      <Grid columns={{ minWidth: 320, max: 2 }} gap={4}>
-        <Block height="100%" title="Shop setup"><Rows rows={6} hasIcon /></Block>
+      <Grid columns={hasSetup ? { minWidth: 320, max: 2 } : 1} gap={4}>
+        {hasSetup && <Block height="100%" title="Shop setup"><Rows rows={6} hasIcon /></Block>}
         <Block height="100%" title="Activity"><Rows rows={6} hasIcon /></Block>
       </Grid>
     </Loading>
@@ -139,6 +148,7 @@ function Usage({ usage: u }: { usage: Stats["usage"] }) {
   );
 }
 
+// Only shown while a needed step is left; the optional one doesn't keep it here.
 function SetupList({ productCount }: { productCount: number }) {
   const { me } = useSession();
   const d = setupDone(me.shop, productCount);
@@ -154,8 +164,8 @@ function SetupList({ productCount }: { productCount: number }) {
   return (
     <Block
       height="100%"
-      title={left ? `Get set up · ${left} step${left > 1 ? "s" : ""} left` : "You're all set"}
-      end={left > 0 && <Button label="Continue setup" size="sm" variant="primary" href="#setup" />}
+      title={`Get set up · ${left} step${left > 1 ? "s" : ""} left`}
+      end={<Button label="Continue setup" size="sm" variant="primary" href="#setup" />}
     >
       <List hasDividers edge="flush">
         {steps.map((s) => (

@@ -485,6 +485,36 @@ test("stats", async () => {
   assert.equal(s.products, (await owner.get("/api/v1/products")).data.products.length);
 });
 
+test("analytics: sales by day, compared with the days before, without test-chat or unpaid orders", async () => {
+  const shop = await db.one("insert into shops (name) values ('Analytics shop') returning id");
+  const other = await db.one("insert into shops (name) values ('Another shop') returning id");
+  const add = (shopId, name, total, daysAgo, { status = "paid", from = "Placed on Instagram" } = {}) =>
+    db.query(
+      `insert into orders (shop_id, number, product_name, quantity, item_total, total, payment, status, customer_name, phone, address, pincode, history, created_at)
+       values ($1, gen_random_uuid()::text, $2, 2, $3::int - 50, $3::int, 'UPI', $4, 'A', '9', 'x', '641002', jsonb_build_array(jsonb_build_object('text', $5::text)), now() - $6::int * interval '1 day')`,
+      [shopId, name, total, status, from, daysAgo],
+    );
+  await add(shop.id, "Red shirt", 500, 0);
+  await add(shop.id, "Blue shirt", 900, 6, { status: "delivered" });
+  await add(shop.id, "Red shirt", 300, 7);
+  await add(shop.id, "Red shirt", 5000, 0, { status: "awaiting_payment" });
+  await add(shop.id, "Red shirt", 5000, 0, { status: "cancelled" });
+  await add(shop.id, "Red shirt", 5000, 0, { from: "Placed in the test chat" });
+  await add(other.id, "Red shirt", 5000, 0);
+
+  const week = await repo.analytics(db, shop.id, 7);
+  assert.deepEqual([week.sales, week.orders, week.customers], [1400, 2, 0]);
+  assert.deepEqual(week.before, { sales: 300, orders: 1 });
+  assert.deepEqual(week.daily.map((d) => d.sales), [900, 0, 0, 0, 0, 0, 500]);
+  assert.deepEqual(week.products, [{ name: "Blue shirt", sold: 2, sales: 850 }, { name: "Red shirt", sold: 2, sales: 450 }]);
+  const month = await repo.analytics(db, shop.id, 30);
+  assert.deepEqual([month.daily.length, month.sales, month.orders], [30, 1700, 3]);
+
+  assert.equal((await owner.get("/api/v1/analytics?days=30")).data.daily.length, 30);
+  assert.equal((await owner.get("/api/v1/analytics?days=9999")).data.days, 7);
+  assert.equal((await client().get("/api/v1/analytics")).status, 401);
+});
+
 test("Razorpay without a webhook secret uses the one Shopkeep made for the shop", async () => {
   const me = (await owner.get("/api/v1/me")).data.shop;
   assert.match(me.urls.razorpay_webhook_secret, /^sk_[\w-]{24}$/);

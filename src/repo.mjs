@@ -357,6 +357,42 @@ export async function stats(db, shopId) {
   );
 }
 
+// Sales for the last `days` days (India time, today included), and the same number of days before that.
+// Only paid or confirmed orders count, on the day they were placed. Orders from the test chat don't.
+export async function analytics(db, shopId, days) {
+  const day = (column) => `(${column} at time zone 'Asia/Kolkata')::date`;
+  const since = (n) => `(${INDIA_TODAY} - ${n}::int + 1)::timestamp at time zone 'Asia/Kolkata'`;
+  const sold = `o.shop_id = $1 and o.status in ('paid','confirmed','shipped','delivered') and o.history->0->>'text' is distinct from 'Placed in the test chat'`;
+  const [daily, before, customers, products] = await Promise.all([
+    db.query(
+      `select to_char(d.day, 'YYYY-MM-DD') as day, count(o.id)::int as orders, coalesce(sum(o.total), 0)::int as sales
+         from (select ${INDIA_TODAY} - n as day from generate_series(0, $2::int - 1) n) d
+         left join orders o on ${sold} and o.created_at >= ${since("$2")} and ${day("o.created_at")} = d.day
+        group by d.day order by d.day`,
+      [shopId, days],
+    ),
+    db.one(
+      `select count(*)::int as orders, coalesce(sum(o.total), 0)::int as sales from orders o
+        where ${sold} and o.created_at >= ${since("($2::int * 2)")} and o.created_at < ${since("$2")}`,
+      [shopId, days],
+    ),
+    db.one(
+      `select count(distinct m.conversation_id)::int as n from messages m join conversations c on c.id = m.conversation_id
+        where m.shop_id = $1 and m.sender = 'customer' and c.channel = 'instagram' and m.created_at >= ${since("$2")}`,
+      [shopId, days],
+    ),
+    db.query(
+      `select coalesce(p.name, o.product_name) as name, sum(o.quantity)::int as sold, sum(o.item_total)::int as sales
+         from orders o left join products p on p.id = o.product_id
+        where ${sold} and o.created_at >= ${since("$2")}
+        group by 1 order by sales desc, name limit 5`,
+      [shopId, days],
+    ),
+  ]);
+  const total = (key) => daily.reduce((sum, d) => sum + d[key], 0);
+  return { days, sales: total("sales"), orders: total("orders"), customers: customers.n, before, daily, products };
+}
+
 // ── founding-spot applications (landing page) ─────────────────
 export const APPLICATION_STATUSES = ["new", "contacted", "demo", "trial", "paying", "not a fit"];
 export const saveApplication = (db, a) =>
