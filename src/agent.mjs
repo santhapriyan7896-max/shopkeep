@@ -23,6 +23,16 @@ export function sortSizes(sizes) {
   }));
 }
 
+// The assistant must not pick the payment method for the customer. NOT_CHOSEN gives the
+// model an honest answer when they haven't said (with only UPI / COD it had to guess).
+export const PAYMENT_FIELD = {
+  type: "string",
+  enum: ["UPI", "COD", "NOT_CHOSEN"],
+  description: "How the customer said they want to pay in this chat. NOT_CHOSEN if they haven't said; never guess.",
+};
+const PAYMENT_WORDS = /\b(upi|g ?pay|google ?pay|phone ?pe|paytm|bhim|cod|c\.o\.d|cash|prepaid|pay(ment)? online|online pay(ment)?|pay(ment)? on delivery)\b|யுபிஐ|ஜிபே|கேஷ்|यूपीआई|कैश|नकद/i;
+export const paymentDiscussed = (messages) => (messages || []).some((m) => PAYMENT_WORDS.test(String(m.content || "")));
+
 export const TOOLS = [
   {
     name: "save_order",
@@ -41,7 +51,7 @@ export const TOOLS = [
         phone: { type: "string" },
         address: { type: "string", description: "Door number, street, area, city" },
         pincode: { type: "string" },
-        payment: { type: "string", enum: ["UPI", "COD"] },
+        payment: PAYMENT_FIELD,
       },
       required: ["product_id", "version", "size", "quantity", "personalization", "customer_name", "phone", "address", "pincode", "payment"],
       additionalProperties: false,
@@ -125,7 +135,7 @@ Facts
 Shop info
 ${line("Address", s.address)}${line("Phone", s.phone)}${line("Delivery time", s.delivery_time)}${line("Delivery fee", s.delivery_fee ? `₹${s.delivery_fee}${s.free_delivery_above ? `, free above ₹${s.free_delivery_above}` : ""}` : "free")}${line("Payment methods", methods.join(", "))}${s.payments.cod ? line("COD fee", s.cod_fee ? `₹${s.cod_fee}` : "none") : ""}${line("Returns / exchange", s.returns_policy)}${line("Current offers", s.offers)}${s.faq ? `- More answers from the shop:\n${s.faq}\n` : ""}
 Taking an order
-- When the product, size and version are settled and the customer wants it, ask for name, phone number and full address with pincode, then ${methods.join(" or ")}.
+- When the product, size and version are settled and the customer wants it, ask for name, phone number and full address with pincode${methods.length > 1 ? `, then ask how they want to pay: ${methods.join(" or ")}. Wait for their answer; never choose for them, even if they already sent everything else` : ""}.
 - Then call save_order. If it returns an error, ask the customer to fix just that one thing and call it again.
 - ${upiStep}
 ${s.payments.cod ? "- COD: the order goes to the team for a quick check; tell them the team will confirm it soon.\n" : ""}- After an order is booked, share the order number and total.
@@ -186,8 +196,12 @@ export async function runAgent({ ai, db, shop, products, conversation, messages,
       if (!size) return { error: `Size not available. Sizes: ${Object.keys(sortSizes(sizes)).join(", ")}` };
       if (sizes[size] < qty) return { error: sizes[size] === 0 ? `${size} is sold out` : `Only ${sizes[size]} left in ${size}` };
     }
-    const method = i.payment === "COD" ? "COD" : "UPI";
-    if (!s.payments[method.toLowerCase()]) return { error: `${method} is not offered. Payment methods: ${[s.payments.upi && "UPI", s.payments.cod && "COD"].filter(Boolean).join(", ")}` };
+    // Only one way to pay → nothing to choose. Otherwise it must be the customer's choice.
+    const methods = [s.payments.upi && "UPI", s.payments.cod && "COD"].filter(Boolean);
+    const said = ["UPI", "COD"].includes(i.payment) ? i.payment : null;
+    if (!methods.length) return { error: "This shop has no payment method switched on. Hand off to the team." };
+    if (said && !methods.includes(said)) return { error: `${said} is not offered. Payment methods: ${methods.join(", ")}` };
+    const method = said || (methods.length === 1 ? methods[0] : null);
     const ph = V.checkPhone(i.phone);
     if (!ph.ok) return { error: `Phone number ${ph.reason}. Ask for a 10 digit mobile number starting with 6, 7, 8 or 9.` };
     const check = V.checkAddress(`${i.address}, ${i.pincode}`, { phone: ph.phone, name: i.customer_name });
@@ -216,6 +230,9 @@ export async function runAgent({ ai, db, shop, products, conversation, messages,
         status: dup.status,
         note: "This exact order is already booked in this chat. Do NOT book it again; remind the customer of this order number and how to pay. Only if they clearly want a second, separate order, ask them to confirm and change quantity or size.",
       };
+
+    // Checked after the "already booked" answer above, so an "ok" to a booked order isn't asked again.
+    if (!method || (methods.length > 1 && !paymentDiscussed(messages))) return { error: "Not booked yet: the customer hasn't said how they want to pay. Ask them: UPI or COD?" };
 
     const personal = String(i.personalization || "").trim();
     if (personal && p.personalization_price == null) return { error: "This product can't be personalised. Book it without the text, or ask the customer." };

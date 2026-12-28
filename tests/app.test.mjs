@@ -11,6 +11,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { openDb } from "../src/db.mjs";
 import { createApp } from "../src/app.mjs";
+import { runAgent, paymentDiscussed, TOOLS } from "../src/agent.mjs";
 
 const IG_SECRET = "ig-app-secret";
 const IG_ACCOUNT = "17841400000000001";
@@ -344,6 +345,41 @@ test("UPI order with Razorpay: pay link button, signed webhook confirms, custome
   const n = igSends().length;
   await fetch(base + hook, { method: "POST", headers: { "X-Razorpay-Signature": sig }, body: raw });
   assert.equal(igSends().length, n);
+});
+
+test("payment method: never guessed; asked for unless the shop has only one", async () => {
+  const shop = await db.one("select * from shops order by created_at limit 1");
+  const products = (await db.query("select * from products where shop_id = $1", [shop.id])).filter((p) => p.sizes && p.sizes.L > 1).slice(0, 1);
+  const p = products[0];
+  const count = async () => Number((await db.one("select count(*) as n from orders where shop_id = $1", [shop.id])).n);
+  // One save_order call by the model, in a fresh chat.
+  const book = async ({ payment, said, payments = { upi: true, cod: true } }) => {
+    const conversation = await db.one("insert into conversations (shop_id, channel, external_id) values ($1, 'test', $2) returning *", [shop.id, "pay-" + crypto.randomUUID()]);
+    let out;
+    const ai = {
+      async run({ runTool }) {
+        out = await runTool("save_order", { product_id: p.id.slice(0, 8), version: Object.keys(p.prices)[0], size: "L", quantity: 1, personalization: "", customer_name: "Arun", phone: "9876543210", address: "12 Gandhi Street, RS Puram, Coimbatore", pincode: "641002", payment });
+        return { texts: [] };
+      },
+    };
+    await runAgent({ ai, db, shop: { ...shop, settings: { ...shop.settings, payments } }, products, conversation, messages: [{ role: "user", content: said }] });
+    return out;
+  };
+  const details = "Arun, 9876543210, 12 Gandhi Street, RS Puram, Coimbatore 641002";
+  const n = await count();
+  for (const payment of ["NOT_CHOSEN", undefined, "UPI", "COD"]) assert.match((await book({ payment, said: details })).error, /UPI or COD\?/, `${payment} without the customer saying so`);
+  assert.equal(await count(), n, "nothing booked");
+  assert.match((await book({ payment: "COD", said: details + " cod", payments: { upi: true, cod: false } })).error, /COD is not offered/);
+  assert.ok((await book({ payment: "COD", said: details + ", cash on delivery" })).order_number);
+  assert.ok((await book({ payment: "UPI", said: details + ", gpay" })).order_number);
+  assert.ok((await book({ payment: "NOT_CHOSEN", said: details, payments: { upi: true, cod: false } })).order_number, "only UPI offered: no need to ask");
+  assert.ok((await book({ payment: "NOT_CHOSEN", said: details, payments: { upi: false, cod: true } })).order_number, "only COD offered: no need to ask");
+  const last = await db.one("select payment from orders where shop_id = $1 order by created_at desc limit 1", [shop.id]);
+  assert.equal(last.payment, "COD");
+  // Answering "the first one" is fine once the assistant has asked.
+  assert.ok(paymentDiscussed([{ role: "assistant", content: "UPI or COD?" }, { role: "user", content: "first one" }]));
+  assert.ok(!paymentDiscussed([{ role: "user", content: "L size venum, code iruka?" }]));
+  assert.ok(TOOLS.find((t) => t.name === "save_order").input_schema.properties.payment.enum.includes("NOT_CHOSEN"));
 });
 
 test("COD order goes to review; owner confirms, ships with tracking, customer is told", async () => {

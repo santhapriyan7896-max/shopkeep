@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import { openDb } from "./src/db.mjs";
 import { makeAi } from "./src/ai.mjs";
 import { createApp } from "./src/app.mjs";
+import { PAYMENT_FIELD } from "./src/agent.mjs";
 
 import "./catalog.js";
 import "./validate.js";
@@ -164,7 +165,7 @@ Facts
 - Size help: S ≤55 kg, M 56–65 kg, L 66–76 kg, XL 77–86 kg, XXL above. Player versions are slim-fit, so suggest one size up for a loose fit. For boots, use their normal UK shoe size.
 
 Taking an order
-- When product, size and version (if the product has several prices) are settled and the customer wants it, ask for name, phone number and full address with pincode, then COD or UPI.
+- When product, size and version (if the product has several prices) are settled and the customer wants it, ask for name, phone number and full address with pincode, then ask how they want to pay: COD or UPI. Wait for their answer; never choose for them, even if they already sent everything else.
 - Then call save_order. It checks the phone number (10 digits, starting 6–9) and the address (valid pincode that matches the city, door number). If it returns an error, ask the customer to fix just that one thing, then call save_order again.
 - UPI: the order waits for payment. A "Tap to pay" card appears under your message automatically; tell them to pay with it and that the order confirms as soon as the payment goes through. Don't write any link yourself.
 - COD: the order goes to the team for review; tell them the team will verify and confirm by morning.
@@ -196,7 +197,7 @@ const TOOLS = [
         phone: { type: "string" },
         address: { type: "string" },
         pincode: { type: "string" },
-        payment: { type: "string", enum: ["COD", "UPI"] },
+        payment: PAYMENT_FIELD,
       },
       required: ["product_id", "version", "size", "print_text", "customer_name", "phone", "address", "pincode", "payment"],
       additionalProperties: false,
@@ -251,6 +252,7 @@ function runTool(name, input, events, ctx) {
     if (!check.pinOk) return { error: "Pincode missing or not valid. Ask for the 6 digit pincode." };
     if (check.cityMatch === false) return { error: `Pincode ${check.pincode} is in ${check.area || check.state}, but the address says ${check.city}. Ask which is correct.` };
     if (!check.hasDoor) return { error: "Address has no door / house number. Ask for it." };
+    if (!["UPI", "COD"].includes(input.payment)) return { error: "Not booked yet: the customer hasn't said how they want to pay. Ask them: UPI or COD?" };
     const item = (p.versions ? p.versions[input.version] ?? Math.min(...Object.values(p.versions)) : p.price) + (input.print_text ? C.shop.printPrice : 0);
     const ship = item >= C.shop.shipping.freeAbove ? 0 : C.shop.shipping.charge;
     const cod = input.payment === "COD" ? C.shop.codFee : 0;

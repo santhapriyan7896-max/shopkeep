@@ -154,7 +154,7 @@ test("DM in → reply sent to graph.facebook.com/<ig id>/messages with the token
 test("order over Unified login: confirmation and UPI details both reach the customer", async () => {
   const before = sends().length;
   await api("PUT", "/api/v1/shop", { settings: { upi_id: "shop@okaxis" } });
-  await dm("book it", "u.2");
+  await dm("book it, upi", "u.2");
   await until(() => sends().length >= before + 2);
   const texts = sends().slice(before).map((b) => b.message.text);
   assert.match(texts[0], /Booked /);
