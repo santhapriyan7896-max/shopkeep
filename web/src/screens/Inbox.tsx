@@ -20,6 +20,7 @@ import { api, type Conversation, type Message, type Order } from "../lib/api";
 import { useLoad, useSession, useUi } from "../lib/app";
 import { chatRows } from "../lib/chat";
 import { ago, when } from "../lib/format";
+import { ChatLoading } from "../lib/loading";
 import { ActionButton, COMPACT, Loaded, PAGE_WIDTH, PageHeader, TwoLines } from "../lib/parts";
 import { useRoute } from "../lib/route";
 
@@ -125,7 +126,7 @@ function Thread({ id, hasBack, onRead }: { id: string; hasBack: boolean; onRead:
   });
 
   return (
-    <Loaded from={thread}>
+    <Loaded from={thread} loading={<ChatLoading />}>
       {({ conversation: c, messages, orders }) => {
         const isPaused = !!c.bot_paused_until && new Date(c.bot_paused_until) > new Date();
         const canReply = !!c.last_customer_message_at && Date.now() - new Date(c.last_customer_message_at).getTime() < 24 * 3600 * 1000;

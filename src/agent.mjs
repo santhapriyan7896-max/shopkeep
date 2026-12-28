@@ -120,6 +120,7 @@ export function buildSystem(shop, products, { paymentLinks = false } = {}) {
     description: p.description || undefined,
     prices: p.prices,
     stockBySize: Object.keys(p.sizes || {}).length ? sortSizes(p.sizes) : undefined,
+    stock: p.stock ?? undefined,
     personalizationPrice: p.personalization_price ?? undefined,
     hasPhotos: (p.photos || []).length > 0 || undefined,
   }));
@@ -142,7 +143,7 @@ How to write
 
 Facts
 - Use only the products, prices, stock and shop info below. Never invent products, prices, discounts, stock or delivery promises. If something isn't covered, say you'll check with the team and call handoff_to_human.
-- stockBySize is units left; 0 means sold out. Say "only N left" when N ≤ 2. Products without stockBySize have no sizes.
+- stockBySize is units left; 0 means sold out. stock is the same for a product without sizes. Say "only N left" when N ≤ 2. Products without stockBySize have no sizes; if they have no stock either, they are available, but the shop doesn't count them, so never say how many are left.
 - Customers often share one of the shop's posts and ask "Price?". The shared product is given in square brackets at the start of their message. If a shared post isn't recognised, ask which product they mean.
 - Messages starting with "(Reply from the shop team)" were written by a person from the shop; stay consistent with them.
 
@@ -188,7 +189,10 @@ export async function runAgent({ ai, db, shop, products, conversation, messages,
         }
         return { sending: true, product: p.name, note: "The photos go out just before your text. Now write your reply." };
       }
-      if (name === "save_order") return await saveOrder(input);
+      if (name === "save_order") return await saveOrder(input).catch((err) => {
+        if (err.outOfStock) return { error: `${err.message}: another customer just ordered it` };
+        throw err;
+      });
       if (name === "find_orders") {
         const rows = await repo.ordersForConversation(db, shop.id, conversation.id);
         if (!rows.length) return { orders: [], note: "No orders from this chat. Ask for the order number and hand off if needed." };
@@ -225,7 +229,6 @@ export async function runAgent({ ai, db, shop, products, conversation, messages,
     if (Object.keys(sizes).length) {
       size = Object.keys(sizes).find((k) => k.toLowerCase() === String(i.size || "").trim().toLowerCase());
       if (!size) return { error: `Size not available. Sizes: ${Object.keys(sortSizes(sizes)).join(", ")}` };
-      if (sizes[size] < qty) return { error: sizes[size] === 0 ? `${size} is sold out` : `Only ${sizes[size]} left in ${size}` };
     }
     // Only one way to pay → nothing to choose. Otherwise it must be the customer's choice.
     const methods = [s.payments.upi && "UPI", s.payments.cod && "COD"].filter(Boolean);
@@ -261,6 +264,10 @@ export async function runAgent({ ai, db, shop, products, conversation, messages,
         status: dup.status,
         note: "This exact order is already booked in this chat. Do NOT book it again; remind the customer of this order number and how to pay. Only if they clearly want a second, separate order, ask them to confirm and change quantity or size.",
       };
+
+    // After the "already booked" answer above: that order may have taken the last one.
+    const short = repo.stockProblem(p, size, qty);
+    if (short) return { error: short };
 
     // Checked after the "already booked" answer above, so an "ok" to a booked order isn't asked again.
     if (!method || (methods.length > 1 && !paymentDiscussed(messages))) return { error: "Not booked yet: the customer hasn't said how they want to pay. Ask them: UPI or COD?" };

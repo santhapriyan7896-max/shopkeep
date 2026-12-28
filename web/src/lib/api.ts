@@ -29,6 +29,7 @@ export type Alert = { id: string; title: string; body: string | null; read: bool
 export type Product = {
   id: string; name: string; category: string | null; description: string | null; active: boolean;
   prices: Record<string, number>; sizes: Record<string, number>;
+  stock: number | null; // units left when there are no sizes; null = not counted
   personalization_price: number | null; keywords: string[]; post_urls: string[];
   photos: string[]; // ids, see lib/photos.ts
 };

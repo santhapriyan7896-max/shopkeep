@@ -4,13 +4,12 @@ import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { HStack } from "@astryxdesign/core/HStack";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { pixel } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { del, post } from "../lib/api";
 import { inviteMessage, num, waLink, when } from "../lib/format";
-import { ActionButton, api, AppearancePicker, atLeast, Block, Page, Records, Status, TwoLines } from "../lib/shared";
+import { ActionButton, api, AppearancePicker, atLeast, Block, Page, Records, RowsLoading, Status, TwoLines } from "../lib/shared";
 import type { AiUsage, Invite } from "../lib/types";
 import { CopyField, OutButton, useFields, usePanel, Window } from "./ui";
 
@@ -76,7 +75,7 @@ function Invites() {
           <Button label="Make invite link" type="submit" variant="primary" isLoading={busy} />
         </HStack>
       </form>
-      {!invites ? <Skeleton height="1.75rem" /> : (
+      {!invites ? <RowsLoading rows={3} /> : (
         <Records
           data={invites.invites}
           empty={<EmptyState isCompact title="No invite links yet" />}
@@ -129,7 +128,7 @@ function Usage() {
   const [u] = useLoad<AiUsage>("/admin/ai-usage");
   const title = "AI usage";
   const sub = "Requests today: shops' assistants, the website demo, and checks when the server starts.";
-  if (!u) return <Block title={title} sub={sub}><Skeleton height="1.75rem" /></Block>;
+  if (!u) return <Block title={title} sub={sub}><RowsLoading rows={3} /></Block>;
   const { today: t, days, ai } = u;
   const max = Math.max(1, ...days.map((d) => d.requests));
   return (

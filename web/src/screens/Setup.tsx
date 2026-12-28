@@ -12,6 +12,7 @@ import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "@astryxdesign
 import { List, ListItem } from "@astryxdesign/core/List";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
@@ -47,7 +48,7 @@ export function Setup() {
     const done = setupDone(me.shop, list.length);
     replaceHash(`#setup/${SETUP_STEPS.find((s) => s in done && !done[s as keyof typeof done]) ?? "golive"}`);
   }, [asked, list]);
-  if (!list || !asked) return <Center minHeight="100dvh" padding={6}><VStack width="100%" maxWidth={FORM_WIDTH}><Loaded from={products}>{() => null}</Loaded></VStack></Center>;
+  if (!list || !asked) return <Center minHeight="100dvh" padding={6}><Loaded from={products} loading={<Spinner aria-label="Loading shop setup" />}>{() => null}</Loaded></Center>;
   return <Steps id={asked} products={list} />;
 }
 

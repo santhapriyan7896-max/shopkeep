@@ -158,6 +158,8 @@ export function cleanProduct(p) {
     description: String(p.description || "").trim().slice(0, 1000),
     prices,
     sizes,
+    // Units left when there are no sizes; null = not counted.
+    stock: Object.keys(sizes).length || p.stock === "" || p.stock == null ? null : Math.min(num(p.stock), 1_000_000),
     keywords: list(p.keywords),
     post_urls: list(p.post_urls),
     personalization_price: p.personalization_price === "" || p.personalization_price == null ? null : num(p.personalization_price),
@@ -166,21 +168,34 @@ export function cleanProduct(p) {
   };
 }
 
+// `input.seen` = { sizes, stock } as they were on the owner's screen. With it, stock is saved as the
+// change the owner made, so orders that came in meanwhile still count: 5 seen, 15 typed, 1 sold → 14.
 export async function saveProduct(db, shopId, id, input) {
   const p = cleanProduct(input);
   if (!p.name) throw Object.assign(new Error("Product name is required"), { status: 400 });
-  const vals = [p.name, p.category, p.description, J(p.prices), J(p.sizes), J(p.keywords), J(p.post_urls), p.personalization_price, p.active, p.sort];
+  const vals = () => [p.name, p.category, p.description, J(p.prices), J(p.sizes), J(p.keywords), J(p.post_urls), p.personalization_price, p.active, p.sort, p.stock];
   if (id)
-    return db.one(
-      `update products set name=$3, category=$4, description=$5, prices=$6::text::jsonb, sizes=$7::text::jsonb, keywords=$8::text::jsonb,
-         post_urls=$9::text::jsonb, personalization_price=$10, active=$11, sort=$12, updated_at=now()
-       where shop_id = $1 and id = $2 returning *`,
-      [shopId, id, ...vals],
-    );
+    return db.tx(async (t) => {
+      const now = await t.one("select sizes, stock from products where shop_id = $1 and id = $2 for update", [shopId, id]);
+      if (!now) return null;
+      if (input.stock === undefined && !Object.keys(p.sizes).length) p.stock = now.stock; // from a page that doesn't know about it
+      if (input.seen) {
+        const seen = cleanProduct(input.seen);
+        const merge = (left, was, current) => (left == null || was == null || current == null ? left : Math.max(0, current + left - was));
+        for (const k of Object.keys(p.sizes)) p.sizes[k] = merge(p.sizes[k], seen.sizes[k], now.sizes[k]);
+        p.stock = merge(p.stock, seen.stock, now.stock);
+      }
+      return t.one(
+        `update products set name=$3, category=$4, description=$5, prices=$6::text::jsonb, sizes=$7::text::jsonb, keywords=$8::text::jsonb,
+           post_urls=$9::text::jsonb, personalization_price=$10, active=$11, sort=$12, stock=$13, updated_at=now()
+         where shop_id = $1 and id = $2 returning *`,
+        [shopId, id, ...vals()],
+      );
+    });
   return db.one(
-    `insert into products (shop_id, name, category, description, prices, sizes, keywords, post_urls, personalization_price, active, sort)
-     values ($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb, $7::text::jsonb, $8::text::jsonb, $9, $10, $11) returning *`,
-    [shopId, ...vals],
+    `insert into products (shop_id, name, category, description, prices, sizes, keywords, post_urls, personalization_price, active, sort, stock)
+     values ($1, $2, $3, $4, $5::text::jsonb, $6::text::jsonb, $7::text::jsonb, $8::text::jsonb, $9, $10, $11, $12) returning *`,
+    [shopId, ...vals()],
   );
 }
 export const deleteProduct = (db, shopId, id) => db.query("delete from products where shop_id = $1 and id = $2", [shopId, id]);
@@ -201,9 +216,18 @@ export const addPhoto = (db, shopId, productId, { mime, data }) =>
 export const deletePhoto = (db, shopId, productId, id) =>
   db.query("delete from product_photos where shop_id = $1 and product_id = $2 and id = $3", [shopId, productId, id]);
 
-// Changes stock for one size by delta (negative = sold). Never below zero.
+// What to say when there are fewer than `quantity` left, or "" if there are enough or it isn't counted.
+export function stockProblem({ sizes, stock }, size, quantity) {
+  const left = size ? sizes?.[size] : stock;
+  if (left == null || left >= quantity) return "";
+  if (left === 0) return size ? `${size} is sold out` : "It is sold out";
+  return `Only ${left} left${size ? ` in ${size}` : ""}`;
+}
+
+// Changes stock by delta (negative = sold), for one size or for a product without sizes. Never below zero.
 export async function adjustStock(t, shopId, productId, size, delta) {
-  if (!productId || !size) return;
+  if (!productId) return;
+  if (!size) return void (await t.query("update products set stock = greatest(0, stock + $3::int), updated_at = now() where shop_id = $1 and id = $2 and stock is not null", [shopId, productId, delta]));
   await t.query(
     `update products set sizes = jsonb_set(sizes, array[$3::text], to_jsonb(greatest(0, coalesce((sizes->>$3)::int, 0) + $4::int))), updated_at = now()
      where shop_id = $1 and id = $2 and sizes ? $3`,
@@ -257,8 +281,12 @@ export const recentMessages = (db, conversationId, limit = 40) =>
   db.query("select * from (select * from messages where conversation_id = $1 order by id desc limit $2) x order by id", [conversationId, limit]);
 
 // ── orders ────────────────────────────────────────────────────
+// Throws an error with `outOfStock` if there isn't enough left. The row lock means two customers can't both get the last one.
 export async function createOrder(db, shopId, o) {
   return db.tx(async (t) => {
+    const product = await t.one("select sizes, stock from products where shop_id = $1 and id = $2 for update", [shopId, o.productId]);
+    const problem = product && stockProblem(product, o.size, o.quantity);
+    if (problem) throw Object.assign(new Error(problem), { outOfStock: true });
     const seq = await t.one("update shops set order_seq = order_seq + 1 where id = $1 returning order_seq, order_prefix", [shopId]);
     const number = `${seq.order_prefix}-${seq.order_seq}`;
     const order = await t.one(

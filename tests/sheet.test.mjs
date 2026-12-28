@@ -34,7 +34,10 @@ test("explains rows it can't read instead of guessing", () => {
   assert.match(problems[2], /no product name/);
   assert.match(rowsToProducts(parseTable("title,colour\nA,red\n")).problems[0], /"price" column/);
   assert.deepEqual(parsePrices("Rs 1,099"), { prices: { standard: 1099 } });
-  assert.deepEqual(parseSizes("UK 7 3, UK 8 0"), { sizes: { "UK 7": 3, "UK 8": 0 } });
+  assert.deepEqual(parseSizes("UK 7 3, UK 8 0"), { sizes: { "UK 7": 3, "UK 8": 0 }, stock: null });
+  assert.deepEqual(parseSizes("12"), { sizes: {}, stock: 12 });
+  assert.equal(rowsToProducts(parseTable("name,price,stock\nMug,250,12\n")).products[0].stock, 12);
+  assert.match(rowsToProducts(parseTable("name,price,size\nShoe,900,38\n")).problems[0], /a size or the stock/);
 });
 
 test("a downloaded sheet imports back to the same products", () => {
@@ -44,6 +47,7 @@ test("a downloaded sheet imports back to the same products", () => {
     assert.equal(back.products[i].name, p.name);
     assert.deepEqual(back.products[i].prices, p.prices);
     assert.deepEqual(back.products[i].sizes, p.sizes);
+    assert.equal(back.products[i].stock, p.stock ?? null);
     assert.equal(back.products[i].personalization_price, p.personalization_price);
   }
 });

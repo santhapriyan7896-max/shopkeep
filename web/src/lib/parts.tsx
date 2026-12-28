@@ -10,7 +10,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { pixel, proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
@@ -19,6 +18,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useUi } from "./app";
 import { behind, StreetHeader } from "./art";
+import { RowsLoading } from "./loading";
 
 // Phones and small tablets: the menu folds away and screens show one thing at a time.
 // Same point as the "lg" breakpoint AppShell uses.
@@ -53,15 +53,11 @@ export function Page({ tabs, children, ...header }: { title: string; sub?: strin
   );
 }
 
-// Shows a loading placeholder or an error until the data is there.
-export function Loaded<T>({ from, rows = 5, children }: { from: { data?: T; error?: string; reload: () => void }; rows?: number; children: (data: T) => ReactNode }) {
+// Shows an outline of the content (rows, unless `loading` says otherwise) or an error until the data is there.
+export function Loaded<T>({ from, rows = 5, loading, children }: { from: { data?: T; error?: string; reload: () => void }; rows?: number; loading?: ReactNode; children: (data: T) => ReactNode }) {
   if (from.data !== undefined) return children(from.data);
   if (from.error) return <Banner status="error" title={from.error} endContent={<Button label="Try again" size="sm" onClick={from.reload} />} />;
-  return (
-    <VStack gap={3} aria-busy="true" aria-label="Loading">
-      {Array.from({ length: rows }, (_, i) => <Skeleton key={i} height="1.75rem" index={i} />)}
-    </VStack>
-  );
+  return loading ?? <RowsLoading rows={rows} />;
 }
 
 // A button that shows it's busy until its work is done, and shows any error as a message.

@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { openDb } from "../src/db.mjs";
 import { createApp } from "../src/app.mjs";
 import { runAgent, paymentDiscussed, TOOLS } from "../src/agent.mjs";
+import * as repo from "../src/repo.mjs";
 
 const IG_SECRET = "ig-app-secret";
 const IG_ACCOUNT = "17841400000000001";
@@ -418,6 +419,44 @@ test("cancelling restores stock", async () => {
   await owner.post(`/api/v1/orders/${order.id}/status`, { status: "cancelled" });
   const p2 = (await owner.get("/api/v1/products")).data.products[0];
   assert.equal(p2.sizes.L, p0.sizes.L);
+});
+
+test("a product without sizes has its own stock, which orders use up and can't oversell", async () => {
+  const sid = (await db.one("select shop_id from products where id = $1", [productId])).shop_id;
+  const mug = (await owner.post("/api/v1/products", { name: "Mug", prices: { standard: 250 }, stock: "2" })).data.product;
+  assert.equal(mug.stock, 2);
+  const buy = () => repo.createOrder(db, sid, { conversationId: null, productId: mug.id, productName: "Mug", version: null, size: null, quantity: 1, personalization: null, itemTotal: 250, deliveryFee: 0, codFee: 0, total: 250, payment: "COD", status: "review", customerName: "A", phone: "9876543210", address: "1 St", pincode: "641001" });
+  const stock = async () => (await repo.getProduct(db, sid, mug.id)).stock;
+  const order = await buy();
+  assert.equal(await stock(), 1);
+
+  // The owner's screen still says 2: hiding keeps the sale, and 2 → 12 means ten more.
+  const seen = { sizes: {}, stock: 2 };
+  assert.equal((await owner.put(`/api/v1/products/${mug.id}`, { ...mug, active: false, seen })).data.product.stock, 1);
+  assert.equal((await owner.put(`/api/v1/products/${mug.id}`, { ...mug, stock: 12, seen })).data.product.stock, 11);
+  // A page that doesn't know about stock leaves it alone.
+  assert.equal((await owner.put(`/api/v1/products/${mug.id}`, { name: "Mug", prices: { standard: 250 } })).data.product.stock, 11);
+
+  await owner.put(`/api/v1/products/${mug.id}`, { ...mug, stock: 1 });
+  const both = await Promise.allSettled([buy(), buy()]);
+  assert.deepEqual(both.map((r) => r.status).sort(), ["fulfilled", "rejected"], "only one customer gets the last one");
+  assert.ok(both.find((r) => r.status === "rejected").reason.outOfStock);
+  assert.equal(await stock(), 0);
+  await owner.post(`/api/v1/orders/${order.id}/status`, { status: "cancelled", notify: false });
+  assert.equal(await stock(), 1);
+
+  assert.equal((await owner.put(`/api/v1/products/${mug.id}`, { ...mug, stock: "" })).data.product.stock, null);
+  await buy(); // not counted, so never sold out
+  assert.equal(await stock(), null);
+  await owner.del(`/api/v1/products/${mug.id}`);
+});
+
+test("changing sizes keeps what sold meanwhile", async () => {
+  const p = (await owner.post("/api/v1/products", { name: "Tee", prices: { standard: 300 }, sizes: { M: 5, L: 1 } })).data.product;
+  await db.query("update products set sizes = '{\"M\": 4, \"L\": 1}' where id = $1", [p.id]);
+  const r = await owner.put(`/api/v1/products/${p.id}`, { ...p, sizes: { M: 15, XL: 3 }, seen: { sizes: p.sizes, stock: null } });
+  assert.deepEqual(r.data.product.sizes, { M: 14, XL: 3 });
+  await owner.del(`/api/v1/products/${p.id}`);
 });
 
 test("hand-off and refusals flag the chat for a person", async () => {

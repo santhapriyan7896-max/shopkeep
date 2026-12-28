@@ -6,6 +6,7 @@ import { Spinner } from "@astryxdesign/core/Spinner";
 import { api, whenSignedOut, type Me, type Stats } from "./lib/api";
 import { useBillingBanner } from "./lib/billing";
 import { SessionContext, useLoad, useSession, useUi } from "./lib/app";
+import { ScreenLoading } from "./lib/loading";
 import { COMPACT } from "./lib/parts";
 import { replaceHash, RouteContext, useAddress } from "./lib/route";
 import { screen, ScreenGuard } from "./lib/screens";
@@ -106,7 +107,7 @@ function Shell() {
   if (name === "setup")
     return (
       <RouteContext value={route}>
-        <ScreenGuard><Suspense fallback={null}><Setup /></Suspense></ScreenGuard>
+        <ScreenGuard><Suspense fallback={<ScreenLoading />}><Setup /></Suspense></ScreenGuard>
         {settings}
       </RouteContext>
     );
@@ -121,7 +122,7 @@ function Shell() {
         }
       >
         <ScreenGuard key={name}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<ScreenLoading />}>
             <Screen />
           </Suspense>
         </ScreenGuard>

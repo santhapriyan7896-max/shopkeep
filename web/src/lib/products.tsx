@@ -1,5 +1,6 @@
 // The add/edit and import windows, used by Products and by shop setup.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Avatar } from "@astryxdesign/core/Avatar";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -10,12 +11,14 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
+import { StackItem } from "@astryxdesign/core/Stack";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Thumbnail } from "@astryxdesign/core/Thumbnail";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Minus, Plus } from "lucide-react";
 import { parseTable, productsToCsv, rowsToProducts, TEMPLATE_ROWS } from "../../../app/sheet.js";
 import { api, type Product } from "./api";
 import { useSession, useUi } from "./app";
@@ -40,6 +43,7 @@ function PairRows({ rows, onChange, keyLabel, valueLabel }: { rows: Row[]; onCha
 }
 
 const digits = (v: string) => v.replace(/[^\d.]/g, "");
+const wholeNumber = (v: string) => v.replace(/\D/g, "").slice(0, 6);
 const SIZE_SET = ["S", "M", "L", "XL", "XXL"];
 
 // Something only some products need: a switch, and its fields once it's on.
@@ -116,6 +120,86 @@ function PhotoPicker({ photos, onChange }: { photos: Photo[]; onChange: (change:
   );
 }
 
+// Saves changes to a product that is already there. It tells the server which stock was on screen,
+// so orders that came in meanwhile still count.
+export const updateProduct = (p: Product, patch: object) =>
+  api<{ product: Product }>(`/products/${p.id}`, { method: "PUT", body: { ...p, ...patch, seen: { sizes: p.sizes, stock: p.stock } } });
+
+// Just the stock of one product, for when new pieces arrive or something sells in the shop.
+export function StockDialog({ product, onClose }: { product: Product | null; onClose: () => void }) {
+  return (
+    <Dialog isOpen={!!product} onOpenChange={(o) => !o && onClose()} purpose="form" width="26rem" maxHeight="90dvh">
+      {product && <StockForm product={product} onClose={onClose} />}
+    </Dialog>
+  );
+}
+
+function StockForm({ product: p, onClose }: { product: Product; onClose: () => void }) {
+  const { refresh } = useSession();
+  const { notify } = useUi();
+  const [error, setError] = useState("");
+  const [rows, setRows] = useState(() => {
+    const sizes = sortSizes(p.sizes);
+    return sizes.length ? toRows(sizes) : toRows([["", p.stock ?? ""]]);
+  });
+  const hasSizes = rows[0].key !== "";
+  const set = (id: number, value: string) => setRows((old) => old.map((r) => (r.id === id ? { ...r, value } : r)));
+  const save = async () => {
+    const empty = rows.find((r) => r.value === "");
+    if (empty) return setError(hasSizes ? `Add how many are left in ${empty.key}, or 0 if it's sold out.` : "Add how many are left, or 0 if it's sold out.");
+    try {
+      await updateProduct(p, hasSizes ? { sizes: toObject(rows) } : { stock: rows[0].value });
+    } catch (e) {
+      return setError((e as Error).message);
+    }
+    notify("Stock updated");
+    onClose();
+    refresh();
+  };
+  return (
+    <Layout
+      header={<DialogHeader title="Update stock" onOpenChange={onClose} />}
+      content={
+        <LayoutContent>
+          <VStack gap={3}>
+            <HStack gap={3} vAlign="center">
+              {p.photos.length > 0 && <Avatar shape="rounded" size={64} name={p.name} alt="" tooltip={false} src={photoUrl(p.photos[0])} />}
+              <StackItem size="fill">
+                <VStack gap={0.5}>
+                  <Text weight="bold">{p.name}</Text>
+                  <Text type="supporting" color="secondary">How many are left now. Orders in Shopkeep are taken off for you.</Text>
+                </VStack>
+              </StackItem>
+            </HStack>
+            {rows.map((r) => {
+              const of = r.key ? ` in ${r.key}` : "";
+              return (
+                <HStack key={r.id} gap={2} vAlign="center">
+                  <StackItem size="fill"><Text weight="semibold">{r.key || "In stock"}</Text></StackItem>
+                  <IconButton label={`One less${of}`} icon={<Icon icon={Minus} size="sm" />} isDisabled={!Number(r.value)} onClick={() => set(r.id, String(Number(r.value) - 1))} />
+                  <TextInput label={`How many left${of}`} isLabelHidden inputMode="numeric" placeholder="0" value={r.value} onChange={(v) => set(r.id, wholeNumber(v))} width="6rem" />
+                  <IconButton label={`One more${of}`} icon={<Icon icon={Plus} size="sm" />} onClick={() => set(r.id, String(Number(r.value) + 1))} />
+                </HStack>
+              );
+            })}
+          </VStack>
+        </LayoutContent>
+      }
+      footer={
+        <LayoutFooter hasDivider>
+          <VStack gap={2}>
+            {error && <Banner status="error" title={error} />}
+            <HStack gap={2} hAlign="end" wrap="wrap">
+              <Button label="Cancel" onClick={onClose} />
+              <ActionButton label="Save" variant="primary" action={save} />
+            </HStack>
+          </VStack>
+        </LayoutFooter>
+      }
+    />
+  );
+}
+
 // `product`: the one to edit, "new" to add one, or null when closed.
 export function ProductDialog({ product, onClose }: { product: Product | "new" | null; onClose: () => void }) {
   return (
@@ -138,6 +222,7 @@ function ProductForm({ product: p, onClose }: { product: Product | null; onClose
   const oldPrices = Object.entries(p?.prices ?? {});
   const [price, setPrice] = useState(String(oldPrices[0]?.[1] || "")); // 0 was never a real price, so ask again
   const [prices, setPrices] = useState(() => toRows(oldPrices));
+  const [stock, setStock] = useState(String(p?.stock ?? ""));
   const [sizes, setSizes] = useState(() => toRows(p ? sortSizes(p.sizes) : []));
   // Which extras are on. Switching one off keeps what was typed until the form is saved.
   const [on, setOn] = useState({
@@ -163,7 +248,7 @@ function ProductForm({ product: p, onClose }: { product: Product | null; onClose
   const status = (message?: string) => (message ? { type: "error" as const, message } : undefined);
   const [photos, setPhotos] = useState<Photo[]>(() => (p?.photos ?? []).map((id) => ({ id, url: photoUrl(id) })));
   // What the server has so far, so pressing Save again after a failed upload carries on instead of adding a second product.
-  const saved = useRef({ id: p?.id, photos: p?.photos ?? [] });
+  const saved = useRef({ id: p?.id, photos: p?.photos ?? [], seen: p && { sizes: p.sizes, stock: p.stock } });
   const field = (k: keyof typeof f) => ({ value: f[k], onChange: (v: string) => setF((old) => ({ ...old, [k]: v })), width: "100%" });
 
   const save = async () => {
@@ -182,12 +267,14 @@ function ProductForm({ product: p, onClose }: { product: Product | null; onClose
       personalization_price: on.personal ? f.personalization_price : "",
       prices: on.versions ? toObject(prices) : { standard: price },
       sizes: on.sizes ? toObject(sizes) : {},
+      stock: on.sizes ? "" : stock,
       ...(on.more ? {} : { category: "", keywords: "", post_urls: "" }),
     };
     try {
       const now = saved.current;
-      const { product } = await api<{ product: Product }>(now.id ? `/products/${now.id}` : "/products", { method: now.id ? "PUT" : "POST", body });
+      const { product } = await api<{ product: Product }>(now.id ? `/products/${now.id}` : "/products", { method: now.id ? "PUT" : "POST", body: { ...body, seen: now.seen } });
       now.id = product.id;
+      now.seen = { sizes: product.sizes, stock: product.stock };
       for (const id of now.photos.filter((x) => !photos.some((photo) => photo.id === x))) {
         await api(`/products/${now.id}/photos/${id}`, { method: "DELETE" });
         now.photos = now.photos.filter((x) => x !== id);
@@ -220,6 +307,7 @@ function ProductForm({ product: p, onClose }: { product: Product | null; onClose
             <VStack gap={4}>
               <TextInput label="Name" isRequired placeholder="e.g. Ferrari F1 Jersey 2026" hasAutoFocus={!p} status={status(wrong.name)} {...field("name")} />
               {!on.versions && <TextInput label="Price (₹)" isRequired placeholder="e.g. 599" inputMode="numeric" status={status(wrong.price)} value={price} onChange={(v) => setPrice(digits(v))} width="100%" />}
+              {!on.sizes && <TextInput label="How many in stock" isOptional description="Orders are taken off, and at 0 the assistant says it's sold out. Leave it empty if you don't count this product." placeholder="e.g. 20" inputMode="numeric" value={stock} onChange={(v) => setStock(wholeNumber(v))} width="100%" />}
               <PhotoPicker photos={photos} onChange={setPhotos} />
               <TextArea label="Description" isOptional rows={2} placeholder="Material, fit, what's included…" {...field("description")} />
             </VStack>
@@ -301,7 +389,7 @@ function ImportForm({ onClose, current }: { onClose: () => void; current: Produc
             <Text>
               One product per row, with a heading row. The columns <Text weight="semibold">name</Text> and <Text weight="semibold">price</Text> are needed. You can also add category, sizes, description, other words, personalisation price, instagram posts and show.
             </Text>
-            <Text>Write prices like <Text type="code">599</Text> or <Text type="code">fan 599; player 899</Text>, and sizes with stock like <Text type="code">S 5; M 3; L 0</Text>.</Text>
+            <Text>Write prices like <Text type="code">599</Text> or <Text type="code">fan 599; player 899</Text>, and sizes with stock like <Text type="code">S 5; M 3; L 0</Text>. Without sizes, write just the stock, like <Text type="code">12</Text>.</Text>
             <HStack><Button label="Download a sample sheet" size="sm" onClick={() => downloadCsv("shopkeep-products-sample.csv", productsToCsv(TEMPLATE_ROWS))} /></HStack>
             <FileInput
               label="Choose a .csv file"

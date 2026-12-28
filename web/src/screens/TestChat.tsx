@@ -15,6 +15,7 @@ import { SpotArt } from "../lib/art";
 import { api, type Message } from "../lib/api";
 import { useLoad, useSession, useUi } from "../lib/app";
 import { chatRows } from "../lib/chat";
+import { ChatLoading } from "../lib/loading";
 import { ActionButton, Loaded, PAGE_WIDTH, PageHeader } from "../lib/parts";
 
 const TIPS = [
@@ -65,7 +66,7 @@ export function TestChat() {
                     density="compact"
                     composer={<ChatComposer density="compact" value={draft} onChange={setDraft} onSubmit={send} isDisabled={!me.ai || !!pending} placeholder="e.g. Ferrari jersey price?" />}
                   >
-                    <Loaded from={chat}>
+                    <Loaded from={chat} loading={<ChatLoading />}>
                       {(messages) => {
                         // A live update can bring the message in before the reply is ready.
                         const isShown = messages.at(-1)?.sender === "customer" && messages.at(-1)?.text === pending;

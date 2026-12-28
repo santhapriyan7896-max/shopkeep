@@ -4,6 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
@@ -14,6 +15,7 @@ import { behind, CornerArt, SpotArt, type Corner } from "../lib/art";
 import { api, type Alert, type Product, type Stats } from "../lib/api";
 import { useLoad, useSession } from "../lib/app";
 import { ago, num, rupees } from "../lib/format";
+import { Line, Loading, Rows } from "../lib/loading";
 import { ActionButton, Block, Loaded, Page } from "../lib/parts";
 import { setupDone } from "../lib/setup";
 
@@ -30,7 +32,7 @@ export function Home() {
   });
   return (
     <Page title={`Good ${greeting()}, ${me.user.name?.split(" ")[0] || "there"}`} sub="Here's how your shop is doing today." hasStreet>
-      <Loaded from={home} rows={8}>
+      <Loaded from={home} loading={<HomeLoading />}>
         {({ stats, alerts, products }) => {
           // With COD off, the card stays only while older COD orders still need a check.
           const showCod = me.shop.settings.payments.cod || stats.to_review > 0;
@@ -78,23 +80,46 @@ export function Home() {
   );
 }
 
-function Stat({ art, label, value, href, isUrgent }: { art: Corner; label: string; value: string; href: string; isUrgent?: boolean }) {
+// The same cards in the same places. What's already known is shown; only the numbers and lists are outlines.
+function HomeLoading() {
+  const showCod = useSession().me.shop.settings.payments.cod;
   return (
-    <ClickableCard label={`${label}: ${value}`} href={href} variant={isUrgent ? "orange" : "default"}>
+    <Loading>
+      <Grid columns={{ minWidth: 140, max: showCod ? 4 : 3 }} gap={4}>
+        <Stat art="bag" label="Orders today" href="#orders" />
+        <Stat art="money" label="Paid today" href="#orders" />
+        {showCod && <Stat art="parcel" label="COD to review" href="#orders" />}
+        <Stat art="bubble" label="Chats needing you" href="#inbox" />
+      </Grid>
+      <Block title={usageTitle()}><Line width="100%" size="0.5rem" /></Block>
+      <Grid columns={{ minWidth: 320, max: 2 }} gap={4}>
+        <Block height="100%" title="Shop setup"><Rows rows={6} hasIcon /></Block>
+        <Block height="100%" title="Activity"><Rows rows={6} hasIcon /></Block>
+      </Grid>
+    </Loading>
+  );
+}
+
+// Without a value yet, an outline takes its place.
+function Stat({ art, label, value, href, isUrgent }: { art: Corner; label: string; value?: string; href: string; isUrgent?: boolean }) {
+  return (
+    <ClickableCard label={value === undefined ? label : `${label}: ${value}`} href={href} variant={isUrgent ? "orange" : "default"}>
       <VStack gap={1} style={behind}>
         <CornerArt name={art} />
         <Text color="secondary">{label}</Text>
-        <Text type="display-3" hasTabularNumbers>{value}</Text>
+        {/* The text keeps the card the same height either way. */}
+        <Text type="display-3" hasTabularNumbers>{value ?? <HStack as="span" vAlign="center" height="1lh"><Line width="3rem" size="1.25rem" /></HStack>}</Text>
       </VStack>
     </ClickableCard>
   );
 }
 
+const usageTitle = () => `Conversations in ${new Date().toLocaleDateString("en-IN", { month: "long" })}`;
+
 function Usage({ usage: u }: { usage: Stats["usage"] }) {
   if (!u) return null;
-  const month = new Date().toLocaleDateString("en-IN", { month: "long" });
   const what = "One conversation is one customer chatting within 24 hours, however many messages they send.";
-  const title = `Conversations in ${month}`;
+  const title = usageTitle();
   if (!u.limit) return <Block title={title} sub={what} end={<Text type="display-3">{num(u.used)}</Text>} />;
   const pct = Math.round((u.used / u.limit) * 100);
   const note = pct >= 100

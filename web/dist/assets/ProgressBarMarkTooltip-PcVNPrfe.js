@@ -1,1 +1,0 @@
-import{Js as e,ei as t}from"./index-3VCTYgNl.js";var n=e();function r({content:e,children:r}){return n.jsx(t,{content:e,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};
