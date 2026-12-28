@@ -7,6 +7,7 @@
 // A person from the shop replying (in the Instagram app or from the dashboard) pauses
 // the assistant in that chat for a while, so it never talks over them.
 
+import { billingOf } from "./billing.mjs";
 import * as repo from "./repo.mjs";
 import { runAgent, matchSharedPost } from "./agent.mjs";
 
@@ -139,6 +140,11 @@ export function makeInbox({ db, ai, ig, rzp, crypto, bus, log = console, debounc
     if (!isTest) {
       if (!shop.bot_enabled) {
         log.log(`No reply in ${convId}: the assistant is switched off for this shop`);
+        return null;
+      }
+      const billing = billingOf(shop);
+      if (!billing.replies) {
+        log.log(`No reply in ${convId}: ${shop.name} is ${billing.status === "paused" ? "paused by an admin" : `unpaid since ${billing.due_on}`}`);
         return null;
       }
       if (conv.bot_paused_until && new Date(conv.bot_paused_until) > new Date()) return null;

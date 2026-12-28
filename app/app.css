@@ -472,3 +472,14 @@ body::before { background: linear-gradient(90deg, #2ed47a, #1fb866 60%, #8ff0bb)
 .ai-day b { color: var(--ink); font-size: 12px; font-weight: 600; }
 .ai-day:last-child span { color: var(--ink); font-weight: 600; }
 .dot.boot { background: #d4d6d2; }
+
+/* Shopkeep's own fee: due, stopped or trial ending */
+.stage { min-width: 0; }
+.billing { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 40px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.billing .grow { flex: 1; min-width: 220px; }
+.billing b { display: block; font-weight: 600; }
+.billing.warn { background: var(--amber-bg); color: var(--amber-ink); }
+.billing.bad { background: var(--red-bg); color: var(--red-ink); }
+.billing.info { background: var(--blue-bg); color: var(--blue-ink); }
+.billing .btn { color: var(--ink); }
+@media (max-width: 900px) { .billing { padding: 12px 16px; } }

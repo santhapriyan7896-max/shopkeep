@@ -18,6 +18,8 @@ import { makeRazorpay } from "./razorpay.mjs";
 import { makeInbox } from "./inbox.mjs";
 import * as repo from "./repo.mjs";
 import { aiMeter } from "./ai-meter.mjs";
+import { makeAdmin, cleanHandle, cleanPhone } from "./admin.mjs";
+import { billingOf } from "./billing.mjs";
 
 const COOKIE = "sk_session";
 const SESSION_DAYS = 30;
@@ -31,6 +33,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   bus.setMaxListeners(0);
   const emit = (shopId, kind) => bus.emit(`shop:${shopId}`, kind);
   const inbox = makeInbox({ db, ai, ig, rzp, crypto, bus: { emit }, log, debounceOverrideMs });
+  const admin = makeAdmin({ db, config, publicUrl, emit, log });
 
   // ── helpers ─────────────────────────────────────────────────
   const send = (res, code, body, headers = {}) => {
@@ -109,6 +112,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       name: shop.name,
       order_prefix: shop.order_prefix,
       bot_enabled: shop.bot_enabled,
+      billing: billingOf(shop),
       settings: { ...repo.defaultSettings(), ...shop.settings },
       instagram: acct
         ? { connected: true, username: acct.username, account_id: acct.ig_user_id, expires_at: acct.token_expires_at }
@@ -272,10 +276,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       if (b.website) return send(res, 200, { ok: true }); // hidden field only bots fill in
       const clean = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
       const shopName = clean(b.shop_name, 80);
-      const instagram = clean(b.instagram, 200).replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "").toLowerCase();
-      let whatsapp = String(b.whatsapp || "").replace(/\D/g, "");
-      if (whatsapp.length === 12 && whatsapp.startsWith("91")) whatsapp = whatsapp.slice(2);
-      if (whatsapp.length === 11 && whatsapp.startsWith("0")) whatsapp = whatsapp.slice(1);
+      const instagram = cleanHandle(b.instagram);
+      const whatsapp = cleanPhone(b.whatsapp);
       if (!shopName) throw fail(400, "Enter your shop's name");
       if (!/^[a-z0-9._]{1,30}$/.test(instagram)) throw fail(400, "Enter your shop's Instagram handle, like @yourshop");
       if (!/^[6-9]\d{9}$/.test(whatsapp)) throw fail(400, "Enter a 10-digit WhatsApp number");
@@ -313,31 +315,19 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       await repo.setPassword(db, user.id, passwordHash);
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, passwordHash) });
     }
-    if (path === "/admin/reset-link" && method === "POST") {
+    if (path.startsWith("/admin/")) {
       if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
+      const out = await admin.api({ path, method, body: () => jsonBody(req, 500_000) });
+      if (out) return send(res, 200, out);
+    }
+    if (path === "/admin/reset-link" && method === "POST") {
       const b = await jsonBody(req);
       const target = await repo.findUserByEmail(db, b.email || "");
       if (!target) throw fail(404, "No account with that email");
       const token = crypto.sign({ reset: target.id, pv: passwordStamp(target.password_hash) }, 24 * 3600);
       return send(res, 200, { url: `${publicUrl}/app/#reset=${token}`, email: target.email, expires_hours: 24 });
     }
-
-    if (path.startsWith("/admin/shops")) {
-      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
-      if (path === "/admin/shops" && method === "GET")
-        return send(res, 200, { shops: await repo.listShopsWithUsage(db), plans: Object.entries(repo.PLANS).map(([id, p]) => ({ id, ...p })) });
-      if ((m = path.match(/^\/admin\/shops\/([0-9a-f-]{36})\/plan$/)) && method === "POST") {
-        const b = await jsonBody(req);
-        const plan = b.plan ? String(b.plan) : null;
-        if (plan && !repo.PLANS[plan]) throw fail(400, "Unknown plan");
-        const row = await repo.setShopPlan(db, m[1], plan);
-        if (!row) throw fail(404, "Not found");
-        emit(m[1], "settings");
-        return send(res, 200, { shop: row });
-      }
-    }
     if (path === "/admin/ai-usage" && method === "GET") {
-      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
       const rows = await repo.aiUsage(db, 7);
       const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
       const sum = (list, k) => list.reduce((n, r) => n + r[k], 0);
@@ -364,7 +354,6 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       });
     }
     if (path.startsWith("/admin/invites")) {
-      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
       const view = (i) => ({
         id: i.id, shop_name: i.shop_name, plan: i.plan, created_at: i.created_at, expires_at: i.expires_at, used_at: i.used_at, used_by_email: i.used_by_email || null,
         application: i.application_id ? { id: i.application_id, instagram: i.application_instagram, whatsapp: i.application_whatsapp } : null,
@@ -390,20 +379,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         return send(res, 200, { ok: true });
       }
     }
-    if (path.startsWith("/admin/applications")) {
-      if (!adminEmails.has(user.email)) throw fail(403, "Only Shopkeep admins can do this");
-      if (path === "/admin/applications" && method === "GET") return send(res, 200, { applications: await repo.listApplications(db), statuses: repo.APPLICATION_STATUSES });
-      if ((m = path.match(/^\/admin\/applications\/([0-9a-f-]{36})$/)) && method === "POST") {
-        const b = await jsonBody(req);
-        if (!repo.APPLICATION_STATUSES.includes(b.status)) throw fail(400, "Unknown status");
-        const row = await repo.setApplicationStatus(db, m[1], b.status);
-        if (!row) throw fail(404, "Not found");
-        return send(res, 200, { application: row });
-      }
-    }
-
     if (path === "/me" && method === "GET")
-      return send(res, 200, { user: { ...user, is_admin: adminEmails.has(user.email) }, shop: await shopView(shop), ai: ai ? { provider: ai.provider, model: ai.model } : null, instagram_available: ig.configured, instagram_mode: ig.mode });
+      return send(res, 200, { user: { ...user, is_admin: adminEmails.has(user.email), ...(adminEmails.has(user.email) ? { admin_url: config.adminUrl || "/admin/" } : {}) }, shop: await shopView(shop), ai: ai ? { provider: ai.provider, model: ai.model } : null, instagram_available: ig.configured, instagram_mode: ig.mode });
 
     if (path === "/shop" && method === "PUT") {
       const b = await jsonBody(req);
@@ -593,11 +570,15 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   // ── entry point ─────────────────────────────────────────────
   async function handle(req, res, url) {
     const p = url.pathname;
-    const ours = p.startsWith("/api/v1/") || p === "/webhooks/instagram" || p.startsWith("/webhooks/razorpay/") || p === "/auth/instagram/callback";
+    const ours = p.startsWith("/api/v1/") || p === "/webhooks/instagram" || p.startsWith("/webhooks/razorpay/") || p === "/webhooks/billing" || p === "/auth/instagram/callback";
     if (!ours) return false;
     try {
       if (p === "/webhooks/instagram") await instagramWebhook(req, res, url);
       else if (p.startsWith("/webhooks/razorpay/") && req.method === "POST") await razorpayWebhook(req, res, p.split("/")[3]);
+      else if (p === "/webhooks/billing" && req.method === "POST") {
+        res.writeHead(await admin.webhook(await rawBody(req, 1_000_000), req.headers["x-razorpay-signature"]));
+        res.end();
+      }
       else if (p === "/auth/instagram/callback") await instagramCallback(req, res, url);
       else if (p.startsWith("/api/v1/")) await api(req, res, url);
       else throw fail(404, "Not found");
@@ -649,6 +630,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     every(5 * 60_000, () => inbox.sweepUnpaid());
     every(6 * 3600_000, refreshTokens);
     every(60 * 60_000, checkUsage);
+    every(30 * 60_000, () => admin.checkBilling());
+    setTimeout(() => admin.checkBilling().catch((err) => log.error("Job failed:", err)), 60_000).unref(); // the free plan restarts often
   }
 
   const stopMeter = aiMeter.on((ev) => repo.recordAiCall(db, ev).catch((err) => log.warn("Couldn't record AI usage:", err.message)));
@@ -657,6 +640,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     handle,
     inbox,
     checkUsage,
+    checkBilling: admin.checkBilling,
     close: () => {
       stopMeter();
       jobs.forEach(clearInterval);

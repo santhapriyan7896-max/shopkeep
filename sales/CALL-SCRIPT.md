@@ -109,7 +109,7 @@ Book it, send a calendar or WhatsApp reminder, update the tracker.
 
 ## 7. After they say yes
 
-1. Send their invite link: Shopkeep app → Settings → **Admin: founding-spot applications** → **Invite** on their row (or **Admin: invite links** → Make invite link). Then **Send on WhatsApp**. The link works once, for 14 days, and starts them on the Founding plan.
+1. Send their invite link: admin panel → **Leads** → open the shop → **Make invite link** (or **Tools** → Make invite link). Their 14-day trial starts when they sign up; tell them the assistant pauses if a payment is more than 3 days late. Then **Send on WhatsApp**. The link works once, for 14 days, and starts them on the Founding plan.
 2. On a call, go through the setup with them: it opens right after sign-up (Instagram → products → shop questions → UPI ID → go live). Import products from a sheet if they have one.
 3. Test it together with a message from their own phone, then turn the assistant on (last setup step).
 4. Mark "trial" in the tracker with the start date.
@@ -135,8 +135,8 @@ Plans already set up in Razorpay → Subscriptions → Plans:
 4. Add the owner's name, phone and email, and choose to send the link by SMS/email, or copy the link.
 5. WhatsApp them the link: "Here's your Shopkeep subscription. Approve it once in your UPI app and it renews monthly. First charge on [date]."
 6. They approve the UPI AutoPay mandate once; Razorpay charges every month after that.
-7. In the lead tracker, set "Paying from" and the plan.
-8. In the Shopkeep app, Settings → **Admin: shops, plans and usage**, set their plan. Their Home screen then shows "X of 1,000 conversations", and they get an alert at 80% and 100%.
+7. In the admin panel, open the shop and paste the subscription ID (sub_…). Payments then mark the shop as paid by themselves (needs the one-time webhook under **Payments**).
+8. If a charge fails, the shop shows up under **Today**. Unpaid on day 3 after the due date, its assistant stops replying until they pay.
 
 Plans can't be edited in Razorpay. To change a price, create a new plan; existing subscriptions keep theirs.
 
