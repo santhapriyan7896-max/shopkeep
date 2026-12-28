@@ -101,6 +101,10 @@ h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.
 .b.them { align-self: flex-start; background: var(--color-background-surface); color: var(--color-text-primary); }
 .b.us { align-self: flex-end; background: var(--color-accent); color: var(--color-on-accent); }
 
+.langs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem 1.25rem; }
+.langs span { display: block; margin: 0 0 0.25rem 0.875rem; font-size: 0.8125rem; font-weight: 500; }
+.langs .b { width: fit-content; max-width: 100%; }
+
 .pay { max-width: 18rem; padding: 1.125rem; }
 .pay-row { display: flex; align-items: center; gap: 0.625rem; }
 .pay-row b, .pay-row div span { display: block; line-height: 1.35; }

@@ -198,5 +198,42 @@ body.film .phone { box-shadow: 0 0 0 1px #3a3a3c, 0 0 0 2px #0e0e0f, 0 40px 90px
 body.embed { background: transparent; }
 body.embed .stage { --h: min(812px, calc(100vh - 70px), calc((100vw - 24px) / 0.4618)); }
 body.embed .device figcaption, body.embed .ctl-toggle { color: light-dark(#00463d, #90d7c8); }
-body.embed .sk-word { color: #1b1b1b; }
 @media (max-width: 640px) { body.embed .device + .device { display: none; } }
+
+/* The owner's phone there: the app's Home screen (demo-owner.js), with the app's own colours and font.
+   --u is the app's 1rem on a 375px phone, scaled to this one. */
+body.embed .wa { container-type: inline-size; background: var(--color-background-body); color: var(--color-text-primary); }
+body.embed .wa .statusbar { background: none; color: inherit; }
+body.embed .wa .sys-icons { filter: none; }
+body.embed .wa .sys-icons svg { fill: currentColor; }
+body.embed .wa .battery { border-color: var(--color-icon-secondary); }
+body.embed .wa .battery i { background: currentColor; }
+body.embed .wa-head, body.embed .wa-msgs { display: none; }
+.oa { --u: calc(100cqi * 18.4 / 375); flex: 1; min-height: 0; display: flex; flex-direction: column; font: 400 calc(0.875 * var(--u))/1.43 var(--font-family-body); }
+.oa :is(h3, h4, p) { margin: 0; color: inherit; font-family: inherit; }
+.oa-icon { width: calc(1 * var(--u)); height: calc(1 * var(--u)); flex: none; fill: none; stroke: var(--color-icon-secondary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.oa-bar { display: flex; align-items: center; justify-content: space-between; padding: calc(0.5 * var(--u)) calc(1 * var(--u)) calc(0.75 * var(--u)); border-bottom: 1px solid var(--color-border); font-size: calc(1.0625 * var(--u)); }
+.oa-bar b { font-weight: 600; }
+.oa-bar .oa-icon { stroke: var(--color-icon-primary); }
+.oa-head { padding: calc(1 * var(--u)) calc(1 * var(--u)) calc(0.75 * var(--u)); }
+.oa h3 { font-size: calc(1.5 * var(--u)); font-weight: 600; line-height: 1.33; }
+.oa p, .oa-stat span, .oa-row span, .oa-row time, .oa-empty span { color: var(--color-text-secondary); }
+.oa-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: calc(0.25 * var(--u)) calc(1 * var(--u)) calc(1.5 * var(--u)); }
+.oa-stats { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1 * var(--u)); margin-bottom: calc(1 * var(--u)); }
+.oa-card { padding: calc(1 * var(--u)); border: 1px solid var(--color-border); border-radius: calc(0.75 * var(--u)); background: var(--color-background-card); }
+.oa-stat { position: relative; display: flex; flex-direction: column; gap: calc(0.25 * var(--u)); }
+.oa-stat.urgent { background: var(--color-background-orange); border-color: transparent; }
+.oa-stat > * { position: relative; }
+.oa-stat b { font-size: calc(1.8125 * var(--u)); font-weight: 400; line-height: 1.38; font-variant-numeric: tabular-nums; }
+.oa-stat svg { position: absolute; right: calc(1 * var(--u)); bottom: calc(1 * var(--u)); width: 38%; height: 52%; opacity: 0.28; }
+.oa-stat svg, .oa-empty svg { fill: none; stroke: var(--color-icon-secondary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.oa h4 { font-size: calc(1.25 * var(--u)); font-weight: 600; line-height: 1.4; }
+.oa-row { display: flex; gap: calc(0.5 * var(--u)); padding: calc(0.625 * var(--u)) 0; }
+.oa-row + .oa-row { border-top: 1px solid var(--color-border); }
+.oa-row:last-child { padding-bottom: 0; }
+.oa-row .oa-icon { margin-top: calc(0.125 * var(--u)); }
+.oa-row div { flex: 1; min-width: 0; }
+.oa-row b, .oa-empty b { display: block; font-weight: 600; }
+.oa-row span, .oa-row time, .oa-empty span { font-size: calc(0.75 * var(--u)); line-height: 1.6; }
+.oa-empty { display: grid; justify-items: center; padding: calc(0.75 * var(--u)) calc(0.5 * var(--u)) 0; text-align: center; }
+.oa-empty svg { width: calc(9 * var(--u)); opacity: 0.6; }

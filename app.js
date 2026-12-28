@@ -57,6 +57,7 @@
   function setClock(m) {
     minutes = m;
     document.querySelectorAll(".js-clock").forEach((e) => (e.textContent = clock(minutes).short));
+    emit("clock", { minutes });
   }
 
   // ── text ────────────────────────────────────────────────
@@ -225,6 +226,11 @@
         delete order.type;
         Store.addOrder({ ...order, historyText: `Order placed on Instagram at ${order.placedAt} (${order.payment})` });
         knownStatus[order.id] = order.status;
+        emit("alert", {
+          icon: "order",
+          title: order.status === "review" ? `COD order ${order.id} needs review` : `New order ${order.id}, waiting for UPI payment`,
+          body: `${order.product} (${order.size}) · ${rupee(order.amount)} · ${order.name || "Customer"}`,
+        });
         if (order.status === "awaiting_payment") {
           addPayLink(order);
         } else {
@@ -233,6 +239,7 @@
       }
       if (e.type === "lead") {
         Store.addLead({ ...e, sessionId });
+        emit("alert", { icon: "chat", title: `New enquiry: ${e.sport}, ${e.qty} sets`, body: `${e.contact} · by ${e.deadline}` });
         waSend(
           [`⭐ Team kit enquiry`, e.contact, `${e.sport} – ${e.qty} sets, ${e.design}${e.names ? ", names & numbers" : ""}`, `Needed by ${e.deadline} · approx ${rupee(e.estimateLow)}–${Number(e.estimateHigh).toLocaleString("en-IN")}`, `Call them in the morning`].join("\n"),
           "lead"
@@ -240,6 +247,7 @@
       }
       if (e.type === "handoff") {
         Store.addMessage({ ...e, sessionId, at: clock(minutes).long });
+        emit("alert", { icon: "chat", title: `${e.priority === "urgent" ? "Urgent: " : ""}${e.summary}` });
         waSend(e.priority === "urgent" ? `⚠️ Complaint – reply first thing\n“${e.summary}”` : `📩 Needs your reply\n“${e.summary}”`, e.priority === "urgent" ? "urgent" : "");
       }
     }
@@ -291,6 +299,7 @@
       tg ? `Payment vandhuduchu ✅ Order ${o.id} confirmed.` : `Payment received ✅ Order ${o.id} is confirmed.`,
       tg ? `Delivery ${o.eta}. Dispatch aana udane tracking link anupuvom.` : `Delivery in ${o.eta}. We'll send the tracking link once it's dispatched.`,
     ]);
+    emit("alert", { icon: "order", title: `Paid: ${o.id} · ${rupee(o.amount)}`, body: `${o.product} · ${o.name || "Customer"}` });
     waSend([`💰 Paid order – ${o.id}`, ...orderLines(o), `${rupee(o.amount)} · UPI (${app}) · ref ${utr}`, checkLine(o), `Confirmed automatically – ready to pack`].filter(Boolean).join("\n"));
     if (payResolve) payResolve();
   }
@@ -487,6 +496,7 @@
     stats = newStats();
     setClock(72);
     waReset();
+    emit("reset");
     newCustomer(true);
   }
 

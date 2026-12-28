@@ -27,7 +27,7 @@ If you create a new configuration instead of editing, copy its new ID into Rende
 | App icon | `assets/shopkeep-app-icon-1024.png` (1024×1024) |
 | Privacy policy URL | `https://shopkeep-j2d1.onrender.com/privacy.html` |
 | User data deletion | "Data deletion instructions URL": `https://shopkeep-j2d1.onrender.com/privacy.html#delete` |
-| Terms of service URL (optional) | `https://shopkeep-j2d1.onrender.com/privacy.html` |
+| Terms of service URL (optional) | `https://shopkeep-j2d1.onrender.com/terms.html` |
 | Category | Business and pages (or Messaging) |
 | Contact email | santhapriyan7896@gmail.com |
 

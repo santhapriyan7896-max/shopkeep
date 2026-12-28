@@ -30,3 +30,14 @@ test("the built owner app can be installed", () => {
     assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
   }
 });
+
+test("the website's WhatsApp buttons work without scripts, and it links to the terms and privacy pages", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const booking = [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>Book (?:a|on) [^<]*<\/a>/g)].map((m) => m[1]);
+  assert.ok(booking.length >= 5);
+  for (const href of booking) assert.match(href, /^https:\/\/wa\.me\/91\d{10}\?text=/);
+  for (const page of ["privacy.html", "terms.html"]) {
+    assert.ok(html.includes(`href="/${page}"`), page);
+    assert.ok(fs.existsSync(new URL(`../${page}`, import.meta.url)), page);
+  }
+});

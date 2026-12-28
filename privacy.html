@@ -1,56 +1,105 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-astryx-theme="shopkeep">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Privacy policy · Shopkeep</title>
+  <meta name="description" content="What data Shopkeep handles, why, and how to have it deleted." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <style>
-    body { margin: 0; font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; color: #161617; background: #fff; }
-    main { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
-    h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; }
-    h2 { font-size: 18px; font-weight: 600; margin: 32px 0 6px; }
-    p, li { color: #3a3d42; }
-    .muted { color: #80858d; font-size: 13px; }
-    a { color: inherit; }
-  </style>
+  <script>
+    // Same light/dark choice as the owner app. No choice = follow the device.
+    try {
+      const mode = localStorage.getItem("shopkeep-appearance");
+      if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/assets/fonts.css" />
+  <link rel="stylesheet" href="/assets/shopkeep-theme.css" />
+  <link rel="stylesheet" href="/legal.css" />
 </head>
 <body>
-<main>
-  <p><a href="/" style="text-decoration:none;font-size:20px;font-weight:700;letter-spacing:-0.045em;color:#1fb866">shopkeep</a></p>
-  <h1>Privacy policy</h1>
-  <p class="muted">Shopkeep is made by CoGe (India). Last updated 28 December 2026.</p>
+  <header><a class="wordmark" href="/">shopkeep</a><a href="/app/">Sign in</a></header>
+  <main>
+    <h1>Privacy policy</h1>
+    <p class="date">Last updated 29 December 2026</p>
+    <p>Shopkeep is a sales assistant made by CoGe, in India. Shops connect it to their Instagram professional account, and it answers customers' direct messages, takes orders and sends payment links for the shop. This page says what data we handle, why, and what you can ask us to do with it.</p>
+    <div class="short"><b>In short:</b> we use data only to run Shopkeep. We don't sell it or use it for advertising. Each shop sees only its own chats and orders. You can ask us to delete your data.</div>
 
-  <p>Shopkeep is a sales assistant that shops connect to their Instagram professional account. It answers customers' direct messages, takes orders and sends payment links on the shop's behalf. This page explains what data Shopkeep handles and why.</p>
+    <h2>What we collect</h2>
+    <ul>
+      <li><b>Shop owners and staff:</b> name, email and a hashed password. If you use Continue with Google, we get your Google account's ID, name and email instead of a password.</li>
+      <li><b>Shops:</b> shop details, logo, products and photos, settings, your WhatsApp number if you give it, your plan and a record of your payments to us. When you connect Instagram, we get your username and an access token. If you add Razorpay keys, we store those too. Tokens and keys are stored encrypted.</li>
+      <li><b>Customers who message a shop:</b> the messages and attachments in that chat, their Instagram name, username and ID, and what they give for an order: name, phone number, delivery address, what they ordered and whether it's paid. We never see card numbers, UPI PINs or bank details; Razorpay or the UPI app handles those.</li>
+      <li><b>Shops that apply on our website:</b> shop name, Instagram handle, WhatsApp number and, if given, what you sell, how many DMs you get and your city.</li>
+      <li><b>Visitors:</b> we use your IP address for a short time to stop abuse. We don't use analytics or advertising trackers.</li>
+    </ul>
 
-  <h2>What we collect</h2>
-  <ul>
-    <li><b>Shop owners:</b> name, email, a hashed password (or, if you use Continue with Google, your Google account's ID, name and email instead), shop details and products you enter, your Instagram username and an access token Instagram gives us when you connect, and your Razorpay keys if you add them (stored encrypted).</li>
-    <li><b>Shops that apply for a founding spot on our website:</b> shop name, Instagram handle, WhatsApp number, and, if given, what you sell, roughly how many DMs you get and your city. We use these only to contact you about Shopkeep.</li>
-    <li><b>Customers who message a shop:</b> the messages they send and receive in that conversation, their Instagram name and username, and the order details they give (name, phone number, delivery address, what they ordered, payment status).</li>
-  </ul>
+    <h2>How we use it</h2>
+    <ul>
+      <li>To reply to customers for the shop, and to show the shop its chats, orders and enquiries.</li>
+      <li>To check phone numbers and pincodes, create orders, and create payment links in the shop's own Razorpay account.</li>
+      <li>To run accounts, collect our fees, give support, keep the service secure and follow the law.</li>
+      <li>To contact shops that applied or asked us for a demo.</li>
+    </ul>
 
-  <h2>How we use it</h2>
-  <ul>
-    <li>To reply to customers' messages for the shop, using an AI model (Google Gemini or Anthropic Claude) that receives the conversation and the shop's catalog to write each reply.</li>
-    <li>To create orders and payment links (through the shop's own Razorpay account) and show them to the shop in its dashboard.</li>
-    <li>We don't sell data, use it for advertising, or share it with anyone except the services needed to run Shopkeep: our hosting and database providers, the AI provider, Instagram (Meta) and the shop's payment provider. If a shop owner taps "Use my location", their approximate position (to about 100 metres) is sent to OpenStreetMap to find the name of the area. We keep the name, not the position.</li>
-  </ul>
+    <h2 id="ai">AI replies</h2>
+    <p>Replies are written by an AI model. To write one, we send it the recent messages in that chat and the shop's products and settings. Customers who would rather talk to a person can say so in the chat, and the shop is told.</p>
 
-  <h2>Who can see it</h2>
-  <p>Each shop sees only its own conversations, customers and orders. Customer data belongs to the shop the customer messaged.</p>
+    <h2>Who we share it with</h2>
+    <p>Only the services that Shopkeep needs to work:</p>
+    <ul>
+      <li><b>Hosting and database:</b> Render and Supabase.</li>
+      <li><b>AI:</b> Google Gemini (directly or through the AI Credits gateway), Anthropic Claude or Meta's AI models, whichever is in use.</li>
+      <li><b>Instagram (Meta):</b> to receive and send messages.</li>
+      <li><b>Razorpay:</b> for payment links and our own fees.</li>
+      <li><b>Google:</b> if you choose to sign in with Google.</li>
+      <li><b>India Post pincode lookup:</b> gets only the pincode.</li>
+      <li><b>OpenStreetMap:</b> if a shop owner taps "Use my location", it gets their approximate position (to about 100 metres) to find the area's name. We keep the name, not the position.</li>
+    </ul>
+    <p>Some of these services store or process data outside India. We may also share data when the law requires it. We don't sell data.</p>
 
-  <h2>How long we keep it</h2>
-  <p>As long as the shop's account is active. When a shop disconnects Instagram, we delete its access token immediately. When a shop closes its account, we delete its data within 30 days. Founding-spot applications are kept for up to 12 months, or deleted sooner if you ask.</p>
+    <h2>Who can see it</h2>
+    <p>Each shop sees only its own chats, customers and orders. Customer data belongs to the shop the customer messaged: the shop decides how it's used, and we handle it for the shop. People at CoGe look at a shop's data only when needed to give support, fix a problem, keep the service safe or follow the law.</p>
 
-  <h2>Requests from authorities</h2>
-  <p>If a public authority asks us for a shop's or a customer's data, we check that the request is lawful, challenge it if it isn't, share only the minimum the law requires, and keep a record of every request.</p>
+    <h2>Instagram and Google data</h2>
+    <p>We use data from Instagram only to provide Shopkeep to the shop that connected its account, and we follow Meta's platform terms. We use data from Google only to sign you in. We don't use either for advertising.</p>
 
-  <h2 id="delete">Deleting your data</h2>
-  <p>Customers: ask the shop you messaged, or email us at the address below with your Instagram username and the shop's name, and we'll delete your messages and personal details within 30 days. Shops: email us from your account email to close your account and delete all its data.</p>
+    <h2>How long we keep it</h2>
+    <ul>
+      <li><b>Shop data, chats and orders:</b> while the shop's account is active, then deleted within 30 days of closing it.</li>
+      <li><b>Instagram access token:</b> deleted when the shop disconnects Instagram.</li>
+      <li><b>Applications from our website:</b> up to 12 months, or sooner if you ask.</li>
+      <li><b>Records of payments to us:</b> as long as tax and accounting law requires.</li>
+    </ul>
 
-  <h2>Contact</h2>
-  <p>CoGe · <a href="mailto:santhapriyan7896@gmail.com">santhapriyan7896@gmail.com</a></p>
-</main>
+    <h2>Cookies</h2>
+    <p>We use only what's needed to work: a cookie that keeps you signed in for up to 30 days, and a short-lived one while you sign in with Google. Your browser also remembers your light or dark setting, and what you do in the demo on our website.</p>
+
+    <h2>Security</h2>
+    <p>Data travels over encrypted connections, passwords are hashed, and access tokens and payment keys are encrypted. No system is perfectly safe. If a breach affects your data, we'll tell you and the authorities as the law requires.</p>
+
+    <h2>Your rights</h2>
+    <p>You can ask to see, correct or delete your personal data, withdraw your consent, or complain about how we handled it. Email us and we'll reply within 30 days. If you're in India and aren't happy with our answer, you can go to the Data Protection Board of India once it's open to complaints.</p>
+
+    <h2 id="delete">Deleting your data</h2>
+    <ul>
+      <li><b>Customers:</b> ask the shop you messaged, or email us your Instagram username and the shop's name. We'll delete your messages and personal details within 30 days.</li>
+      <li><b>Shops:</b> email us from your account's email address to close your account and delete its data.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>Shopkeep accounts are for people aged 18 or over. If you think a child's data has reached us, email us and we'll delete it.</p>
+
+    <h2>Requests from authorities</h2>
+    <p>If a public authority asks us for a shop's or a customer's data, we check that the request is lawful, challenge it if it isn't, share only the minimum the law requires, and keep a record of every request.</p>
+
+    <h2>Changes</h2>
+    <p>If we change this page, we'll update the date at the top. We'll tell shops by email or in the app before a big change.</p>
+
+    <h2>Contact</h2>
+    <p>For questions, requests and complaints about privacy:</p>
+    <p>CoGe, India<br />Email: <a href="mailto:cogepvt@gmail.com">cogepvt@gmail.com</a><br />WhatsApp: <a href="https://wa.me/917845430208" target="_blank" rel="noopener">+91 78454 30208</a></p>
+  </main>
+  <footer><a href="/">Home</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="mailto:cogepvt@gmail.com">Email us</a></footer>
 </body>
 </html>
