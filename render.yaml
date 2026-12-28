@@ -27,6 +27,10 @@ services:
         sync: false
       - key: IG_VERIFY_TOKEN # any long random text; paste the same in Meta's webhook settings
         generateValue: true
+      - key: GOOGLE_CLIENT_ID # optional "Continue with Google", see SETUP-GOOGLE.md
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       - key: SIGNUP_CODE # optional shared invite code; one-time invite links (Settings → Admin) work without it. Empty = anyone can sign up
         sync: false
       - key: CHAT_LIMIT_PER_MIN

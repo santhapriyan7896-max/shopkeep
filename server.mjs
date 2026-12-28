@@ -110,6 +110,8 @@ async function startProduct() {
         igVerifyToken: process.env.IG_VERIFY_TOKEN,
         igApiVersion: process.env.GRAPH_API_VERSION || process.env.IG_API_VERSION || "v27.0",
         signupCode: process.env.SIGNUP_CODE || "",
+        googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+        googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
         adminEmails: process.env.ADMIN_EMAILS || "",
         adminUrl: ADMIN_URL ? ADMIN_URL.origin + "/" : "",
       },

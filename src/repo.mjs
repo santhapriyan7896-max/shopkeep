@@ -8,20 +8,22 @@ const J = (v) => JSON.stringify(v ?? null);
 
 // ── users & shops ─────────────────────────────────────────────
 export const findUserByEmail = (db, email) => db.one("select * from users where email = $1", [String(email).trim().toLowerCase()]);
+export const findUserByGoogle = (db, sub) => db.one("select * from users where google_sub = $1", [sub]);
+export const linkGoogle = (db, id, sub) => db.query("update users set google_sub = $2 where id = $1", [id, sub]);
 export const getUser = (db, id) => db.one("select id, email, name, created_at from users where id = $1", [id]);
 export const getUserAuth = (db, id) => db.one("select id, email, password_hash from users where id = $1", [id]);
 export const setPassword = (db, id, passwordHash) => db.query("update users set password_hash = $2 where id = $1", [id, passwordHash]);
 
 // With inviteHash, the invite is claimed in the same transaction: if it was already
 // used or has expired, nothing is created.
-export async function createAccount(db, { email, passwordHash, name, shopName, inviteHash }) {
+export async function createAccount(db, { email, passwordHash, name, shopName, inviteHash, googleSub = null }) {
   return db.tx(async (t) => {
     let invite = null;
     if (inviteHash) {
       invite = await t.one("update invites set used_at = now() where token_hash = $1 and used_at is null and expires_at > now() returning *", [inviteHash]);
       if (!invite) throw Object.assign(new Error("This invite link has already been used or has expired. Ask Shopkeep for a new one."), { status: 410 });
     }
-    const user = await t.one("insert into users (email, password_hash, name) values ($1, $2, $3) returning id, email, name", [String(email).trim().toLowerCase(), passwordHash, name || ""]);
+    const user = await t.one("insert into users (email, password_hash, name, google_sub) values ($1, $2, $3, $4) returning id, email, name", [String(email).trim().toLowerCase(), passwordHash, name || "", googleSub]);
     const prefix = (shopName.replace(/[^a-z0-9]/gi, "").slice(0, 4) || "SK").toUpperCase();
     const shop = await t.one("insert into shops (name, order_prefix, settings) values ($1, $2, $3::text::jsonb) returning *", [shopName, prefix, J(defaultSettings())]);
     await t.query("insert into shop_members (shop_id, user_id, role) values ($1, $2, 'owner')", [shop.id, user.id]);
@@ -64,7 +66,7 @@ export const shopForUser = (db, userId) =>
 // hash (to check the session is still valid) and their first shop.
 export async function sessionFor(db, userId) {
   const row = await db.one(
-    `select u.id as u_id, u.email as u_email, u.name as u_name, u.created_at as u_created_at, u.password_hash as u_password_hash, s.*, m.role
+    `select u.id as u_id, u.email as u_email, u.name as u_name, u.created_at as u_created_at, u.password_hash as u_password_hash, u.google_sub as u_google_sub, s.*, m.role
        from users u
        left join lateral (select sm.shop_id, sm.role from shop_members sm join shops s2 on s2.id = sm.shop_id where sm.user_id = u.id order by s2.created_at limit 1) m on true
        left join shops s on s.id = m.shop_id
@@ -72,8 +74,8 @@ export async function sessionFor(db, userId) {
     [userId],
   );
   if (!row) return null;
-  const { u_id, u_email, u_name, u_created_at, u_password_hash, ...shop } = row;
-  return { user: { id: u_id, email: u_email, name: u_name, created_at: u_created_at }, passwordHash: u_password_hash, shop: shop.id ? shop : null };
+  const { u_id, u_email, u_name, u_created_at, u_password_hash, u_google_sub, ...shop } = row;
+  return { user: { id: u_id, email: u_email, name: u_name, created_at: u_created_at, google: !!u_google_sub }, passwordHash: u_password_hash, shop: shop.id ? shop : null };
 }
 export const getShop = (db, id) => db.one("select * from shops where id = $1", [id]);
 

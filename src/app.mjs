@@ -7,6 +7,7 @@
 // Routes
 //   /api/v1/...                    owner app API (login cookie)
 //   /auth/instagram/callback       Instagram OAuth return
+//   /auth/google/start, /callback  "Continue with Google"
 //   /webhooks/instagram            Meta webhook (GET verify, POST events)
 //   /webhooks/razorpay/<shopId>    Razorpay webhook (per shop, own secret)
 
@@ -20,6 +21,7 @@ import * as repo from "./repo.mjs";
 import { aiMeter } from "./ai-meter.mjs";
 import { makeAdmin, cleanHandle, cleanPhone } from "./admin.mjs";
 import { billingOf } from "./billing.mjs";
+import { makeGoogle, hasPassword, noPassword } from "./google.mjs";
 
 const COOKIE = "sk_session";
 const SESSION_DAYS = 30;
@@ -34,6 +36,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   const emit = (shopId, kind) => bus.emit(`shop:${shopId}`, kind);
   const inbox = makeInbox({ db, ai, ig, rzp, crypto, bus: { emit }, log, debounceOverrideMs });
   const admin = makeAdmin({ db, config, publicUrl, emit, log });
+  const google = makeGoogle({ db, config, crypto, publicUrl, fetchImpl, log });
 
   // ── helpers ─────────────────────────────────────────────────
   const send = (res, code, body, headers = {}) => {
@@ -96,7 +99,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     if (!data || !data.uid) return null;
     const s = await repo.sessionFor(db, data.uid);
     if (!s || (data.pv && passwordStamp(s.passwordHash) !== data.pv)) return null;
-    return s.shop ? { user: s.user, shop: s.shop } : null;
+    return s.shop ? { user: { ...s.user, has_password: hasPassword(s.passwordHash) }, shop: s.shop } : null;
   }
 
   // A webhook secret made for each shop, so owners copy it into Razorpay instead of inventing one.
@@ -224,6 +227,19 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     }
   }
 
+  // Who may open an account, and with what, is the same with a password or with Google.
+  async function openAccount(b, { email, passwordHash, name, googleSub }) {
+    // An invite link replaces the shared invite code.
+    const inviteHash = b.invite ? tokenHash(String(b.invite)) : null;
+    if (!inviteHash && config.signupCode && b.signup_code !== config.signupCode) throw fail(403, "Invite code is wrong");
+    const shopName = String(b.shop_name || "").trim().slice(0, 80);
+    if (!shopName) throw fail(400, "Enter your shop's name");
+    if (await repo.findUserByEmail(db, email)) throw fail(409, "An account with this email already exists");
+    const { user, invite } = await repo.createAccount(db, { email, passwordHash, name, shopName, inviteHash, googleSub });
+    if (invite) log.log(`Invite used: ${shopName}${invite.plan ? ` (${invite.plan})` : ""}`);
+    return user;
+  }
+
   // ── owner API ───────────────────────────────────────────────
   async function api(req, res, url) {
     const path = url.pathname.slice("/api/v1".length);
@@ -236,18 +252,11 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     if (path === "/auth/signup" && method === "POST") {
       if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
       const b = await jsonBody(req);
-      // An invite link replaces the shared invite code.
-      const inviteHash = b.invite ? tokenHash(String(b.invite)) : null;
-      if (!inviteHash && config.signupCode && b.signup_code !== config.signupCode) throw fail(403, "Invite code is wrong");
       const email = String(b.email || "").trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw fail(400, "Enter a valid email");
       if (String(b.password || "").length < 8) throw fail(400, "Password needs at least 8 characters");
-      const shopName = String(b.shop_name || "").trim().slice(0, 80);
-      if (!shopName) throw fail(400, "Enter your shop's name");
-      if (await repo.findUserByEmail(db, email)) throw fail(409, "An account with this email already exists");
       const passwordHash = await hashPassword(b.password);
-      const { user, invite } = await repo.createAccount(db, { email, passwordHash, name: String(b.name || "").slice(0, 80), shopName, inviteHash });
-      if (invite) log.log(`Invite used: ${shopName}${invite.plan ? ` (${invite.plan})` : ""}`);
+      const user = await openAccount(b, { email, passwordHash, name: String(b.name || "").slice(0, 80) });
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, passwordHash) });
     }
     if (path === "/auth/login" && method === "POST") {
@@ -256,6 +265,30 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       const user = await repo.findUserByEmail(db, b.email || "");
       if (!user || !(await checkPassword(b.password || "", user.password_hash))) throw fail(401, "Email or password is wrong");
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, user.password_hash) });
+    }
+    // The last step of "Continue with Google", when there is one (see google.mjs).
+    if (path === "/auth/google/pending" && method === "GET") {
+      const g = google.pending(req);
+      if (!g) throw fail(410, "That took too long. Click Continue with Google again.");
+      const inv = g.invite ? await repo.findInvite(db, tokenHash(g.invite)) : null;
+      return send(res, 200, { step: g.step, email: g.email, name: g.name, shop_name: inv ? inv.shop_name : "", code_required: g.step === "signup" && !g.invite && !!config.signupCode });
+    }
+    if ((path === "/auth/google/link" || path === "/auth/google/signup") && method === "POST") {
+      if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
+      const b = await jsonBody(req);
+      const g = google.pending(req);
+      if (!g || path !== `/auth/google/${g.step}`) throw fail(410, "That took too long. Click Continue with Google again.");
+      let user, stamp;
+      if (g.step === "link") {
+        user = await repo.findUserByEmail(db, g.email);
+        if (!user || !(await checkPassword(b.password || "", user.password_hash))) throw fail(400, "That password is wrong");
+        await repo.linkGoogle(db, user.id, g.sub);
+        stamp = user.password_hash;
+      } else {
+        stamp = noPassword();
+        user = await openAccount({ shop_name: b.shop_name, signup_code: b.signup_code, invite: g.invite }, { email: g.email, passwordHash: stamp, name: g.name, googleSub: g.sub });
+      }
+      return send(res, 200, { ok: true }, { "Set-Cookie": [google.clear(req), sessionCookie(user, stamp)] });
     }
     // Reset link made by an admin (Settings → Admin) and sent to the owner.
     if (path === "/auth/reset" && method === "POST") {
@@ -297,7 +330,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     }
     if (path === "/auth/logout" && method === "POST") return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader("", 0) });
     if (path === "/config" && method === "GET")
-      return send(res, 200, { signup_code_required: !!config.signupCode, instagram_available: ig.configured, ai: ai ? { provider: ai.provider, model: ai.model } : null });
+      return send(res, 200, { signup_code_required: !!config.signupCode, google: google.configured, instagram_available: ig.configured, ai: ai ? { provider: ai.provider, model: ai.model } : null });
 
     const s = await session(req);
     if (!s) throw fail(401, "Please sign in");
@@ -309,7 +342,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       if (limited(req, "password", 10)) throw fail(429, "Too many attempts, wait a minute");
       const b = await jsonBody(req);
       const auth = await repo.getUserAuth(db, user.id);
-      if (!(await checkPassword(b.current_password || "", auth.password_hash))) throw fail(400, "Your current password is wrong");
+      // Someone who only uses Google has no current password to give.
+      if (hasPassword(auth.password_hash) && !(await checkPassword(b.current_password || "", auth.password_hash))) throw fail(400, "Your current password is wrong");
       if (String(b.new_password || "").length < 8) throw fail(400, "New password needs at least 8 characters");
       const passwordHash = await hashPassword(b.new_password);
       await repo.setPassword(db, user.id, passwordHash);
@@ -570,7 +604,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   // ── entry point ─────────────────────────────────────────────
   async function handle(req, res, url) {
     const p = url.pathname;
-    const ours = p.startsWith("/api/v1/") || p === "/webhooks/instagram" || p.startsWith("/webhooks/razorpay/") || p === "/webhooks/billing" || p === "/auth/instagram/callback";
+    const ours = p.startsWith("/api/v1/") || p === "/webhooks/instagram" || p.startsWith("/webhooks/razorpay/") || p === "/webhooks/billing" || p === "/auth/instagram/callback" || /^\/auth\/google\/(start|callback)$/.test(p);
     if (!ours) return false;
     try {
       if (p === "/webhooks/instagram") await instagramWebhook(req, res, url);
@@ -580,6 +614,12 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         res.end();
       }
       else if (p === "/auth/instagram/callback") await instagramCallback(req, res, url);
+      else if (p.startsWith("/auth/google/")) {
+        if (!google.configured || req.method !== "GET") throw fail(404, "Not found");
+        if (limited(req, "google", 30)) throw fail(429, "Too many attempts, wait a minute");
+        if (p === "/auth/google/start") google.start(req, res, url);
+        else await google.callback(req, res, url, (user) => sessionCookie(user, user.password_hash));
+      }
       else if (p.startsWith("/api/v1/")) await api(req, res, url);
       else throw fail(404, "Not found");
     } catch (err) {

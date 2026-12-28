@@ -89,6 +89,13 @@ textarea { resize: vertical; min-height: 70px; }
 .boot-word { font-size: 26px; opacity: .9; animation: rise .6s var(--ease) both .1s; }
 @keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-7px); opacity: 1; } }
 
+/* "Continue with Google": colours and logo as Google's branding rules ask */
+.btn.google { gap: 10px; min-height: 42px; background: #fff; border-color: #747775; color: #1f1f1f; font-weight: 500; }
+.btn.google:hover { background: #f8faff; border-color: #747775; }
+.btn.google svg { width: 18px; height: 18px; flex: none; }
+.or { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; color: var(--ink-3); font-size: 12.5px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
 /* shell */
 .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100%; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: #121413; color: #aeb4b0; padding: 18px 12px; }

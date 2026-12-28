@@ -4,7 +4,7 @@
 // The panel is built by Astro into admin/dist (see admin/package.json).
 const PAGE = /^\/admin(\/|\/index\.html)?$/;
 const ASSET = /^\/admin\/(_astro\/[\w.-]+\.(?:js|css))$/;
-const API = /^\/api\/v1\/(auth\/(login|logout)|me|config|admin\/[\w/-]+)$/;
+const API = /^\/(api\/v1\/(auth\/(login|logout|google\/(pending|link))|me|config|admin\/[\w/-]+)|auth\/google\/(start|callback))$/;
 const INDEX = "/admin/dist/index.html";
 
 export function adminRoute(hostHeader, pathname, adminUrl) {

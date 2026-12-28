@@ -93,6 +93,8 @@ function setAuthMode(isSignup) {
   $$("[data-signup]").forEach((el) => (el.hidden = !isSignup || (el.hasAttribute("data-code") && (state.invite || !(state.config && state.config.signup_code_required)))));
   $("#auth-form [name=password]").autocomplete = isSignup ? "new-password" : "current-password";
   $("#auth-error").textContent = "";
+  $("#google-wrap").hidden = !(state.config && state.config.google);
+  $("#google").href = "/auth/google/start" + (state.invite ? `?invite=${encodeURIComponent(state.invite)}` : "");
   $("#forgot-wrap").hidden = isSignup;
   $("#forgot-help").hidden = true;
 }
@@ -125,6 +127,52 @@ function showReset(token) {
       $("#reset-error").textContent = err.message;
     } finally {
       btn.disabled = false;
+    }
+  };
+}
+// Back from Google: /app/#google=<word>
+const GOOGLE_SAYS = {
+  cancelled: "Google sign-in was cancelled.",
+  expired: "That took too long, or cookies are blocked. Try again.",
+  failed: "Google sign-in didn't work. Try again, or use your email and password.",
+  other: "That email's account uses a different Google account. Sign in with that one, or message us.",
+};
+async function showGoogle(word) {
+  history.replaceState(null, "", "/app/");
+  showAuth();
+  if (word !== "link" && word !== "signup") return ($("#auth-error").textContent = GOOGLE_SAYS[word] || GOOGLE_SAYS.failed);
+  let g;
+  try {
+    g = await api("/auth/google/pending");
+  } catch (err) {
+    return ($("#auth-error").textContent = err.message);
+  }
+  const link = g.step === "link";
+  $("#google-title").textContent = link ? "Connect Google" : "Create your shop";
+  $("#google-text").textContent = link ? `You already have a Shopkeep account for ${g.email}. Enter its password once; after that, Google signs you in.` : `Signing up as ${g.email}.`;
+  $("#google-submit").textContent = link ? "Connect and sign in" : "Create account";
+  const form = $("#google-form");
+  $$("[data-step]", form).forEach((el) => (el.hidden = el.dataset.step !== g.step));
+  if (!g.code_required) $("#google-code").hidden = true;
+  form.shop_name.value = g.shop_name;
+  $("#auth .auth-card").hidden = true;
+  $("#google-card").hidden = false;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    $("#google-error").textContent = "";
+    $("#google-submit").disabled = true;
+    try {
+      await api(`/auth/google/${g.step}`, { method: "POST", body: Object.fromEntries(new FormData(form)) });
+      form.reset();
+      state.invite = null;
+      history.replaceState(null, "", link ? "#home" : "#setup");
+      $("#google-card").hidden = true;
+      $("#auth .auth-card").hidden = false;
+      await start();
+    } catch (err) {
+      $("#google-error").textContent = err.message;
+    } finally {
+      $("#google-submit").disabled = false;
     }
   };
 }
@@ -184,11 +232,15 @@ async function start() {
     const join = location.hash.match(/^#join=([\w-]+)$/);
     if (join) return await showInvite(join[1]);
     state.config = await fetch("/api/v1/config").then((r) => r.json()).catch(() => ({}));
+    const google = (location.hash.match(/^#google=(\w+)$/) || [])[1];
+    if (google === "link" || google === "signup") return await showGoogle(google);
     try {
       state.me = await api("/me");
     } catch {
+      if (google) await showGoogle(google);
       return;
     }
+    if (google) history.replaceState(null, "", "/app/"); // e.g. Back after signing in
     $("#auth").hidden = true;
     $("#shell").hidden = false;
     paintShell();
@@ -849,11 +901,11 @@ async function settings() {
       ${f("faq", "Other answers", { area: true, full: true, rows: 5, ph: "Anything customers often ask: fabric, sizing advice, store timings, how long printing takes…" })}
       ${f("holding_message", "Message when the assistant can't answer", { full: true, ph: "Thanks for your message! Our team will get back to you soon 🙏" })}`);
   } else if (sec.id === "account") {
-    body = `${card("Signed in", "", `<div class="ig-row"><span class="ig-av me">${esc((state.me.user.name || state.me.user.email)[0].toUpperCase())}</span><div class="grow"><b>${esc(state.me.user.name || "Shop owner")}</b><span class="muted small">${esc(state.me.user.email)}</span></div><button class="btn sm" id="signout2">Sign out</button></div>`)}
-      <form class="card scard" id="pwform"><header><h2>Change password</h2><p>Changing it signs you out on your other devices.</p></header><div class="scard-body"><div class="form-grid">
-        <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+    body = `${card("Signed in", "", `<div class="ig-row"><span class="ig-av me">${esc((state.me.user.name || state.me.user.email)[0].toUpperCase())}</span><div class="grow"><b>${esc(state.me.user.name || "Shop owner")}</b><span class="muted small">${esc(state.me.user.email)}${state.me.user.google ? " · signs in with Google" : ""}</span></div><button class="btn sm" id="signout2">Sign out</button></div>`)}
+      <form class="card scard" id="pwform"><header>${state.me.user.has_password ? "<h2>Change password</h2><p>Changing it signs you out on your other devices.</p>" : "<h2>Set a password</h2><p>Optional: you sign in with Google. A password gives you a second way in.</p>"}</header><div class="scard-body"><div class="form-grid">
+        ${state.me.user.has_password ? `<label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>` : ""}
         <label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"><span class="hint">At least 8 characters</span></label>
-      </div><div class="scard-foot"><button class="btn primary">Change password</button></div></div></form>`;
+      </div><div class="scard-foot"><button class="btn primary">${state.me.user.has_password ? "Change password" : "Set password"}</button></div></div></form>`;
   }
 
   view.innerHTML = `
@@ -935,6 +987,10 @@ async function settings() {
       e.preventDefault();
       await api("/auth/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
       e.target.reset();
+      if (!state.me.user.has_password) {
+        state.me.user.has_password = true;
+        render();
+      }
       toast("Password changed");
     });
 }
