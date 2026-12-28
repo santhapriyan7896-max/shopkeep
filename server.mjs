@@ -541,7 +541,7 @@ const server = http.createServer(async (req, res) => {
     const rel = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
     const file = path.normalize(path.join(here, rel));
     const ext = path.extname(file).toLowerCase();
-    if (!file.startsWith(here + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales|private)\//.test(rel) || !TYPES[ext]) {
+    if (!file.startsWith(here + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales|private|admin(?!\/dist))\//.test(rel) || !TYPES[ext]) {
       res.writeHead(404);
       return res.end("Not found");
     }
@@ -554,7 +554,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(206, { "Content-Type": TYPES[ext], "Content-Range": `bytes ${start}-${end}/${data.length}`, "Accept-Ranges": "bytes", "Content-Length": end - start + 1 });
       return res.end(data.subarray(start, end + 1));
     }
-    res.writeHead(200, { "Content-Type": TYPES[ext], "Cache-Control": "no-store", ...(ext === ".mp4" ? { "Accept-Ranges": "bytes" } : {}) });
+    res.writeHead(200, { "Content-Type": TYPES[ext], "Cache-Control": adminPage?.immutable ? "public, max-age=31536000, immutable" : "no-store", ...(ext === ".mp4" ? { "Accept-Ranges": "bytes" } : {}) });
     res.end(data);
   } catch (err) {
     if (err.code === "ENOENT" || err.code === "EISDIR") {

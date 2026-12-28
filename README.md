@@ -78,3 +78,16 @@ Working end to end with a demo sportswear shop. Instagram access is waiting on M
 | `tests/` | Test suite |
 
 Built by [Santhapriyan B R](https://github.com/santhapriyan7896-max).
+
+## Admin panel
+
+`admin/` is an Astro page with a React app (TypeScript). The server serves the built files in
+`admin/dist`, which are committed, so Render needs no extra build step.
+
+```
+npm start                       # Shopkeep server, for the API
+cd admin && npm ci && npm run dev   # panel with live reload at http://localhost:4321/admin/
+npm run build:admin             # from the main folder: rebuild admin/dist, then commit it
+```
+
+`npm test` fails if the source changed without a rebuild.

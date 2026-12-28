@@ -13,6 +13,8 @@ import { makeCrypto } from "../src/crypto.mjs";
 import * as repo from "../src/repo.mjs";
 import { addDays, addMonths, billingOf, indiaDate, isDate, nextDue } from "../src/billing.mjs";
 import { adminRoute, parseAdminUrl } from "../src/admin-host.mjs";
+import fs from "node:fs";
+import { builtStamp, sourceStamp } from "../admin/stamp.mjs";
 
 const SECRET = "b".repeat(40);
 const IG = "17841400000000077";
@@ -249,12 +251,25 @@ test("leads: import keeps the order, skips repeats and bad rows; notes survive a
 test("the panel's own address serves only the panel", () => {
   const url = parseAdminUrl("admin.shop.test");
   const at = (host, p) => adminRoute(host, p, url);
-  assert.deepEqual(at("admin.shop.test", "/"), { file: "/admin/index.html" });
-  for (const p of ["/admin/admin.js", "/admin/admin.css", "/app/app.css", "/app/sheet.js", "/api/v1/me", "/api/v1/auth/login", "/api/v1/admin/shops"]) assert.deepEqual(at("ADMIN.shop.test", p), { file: p }, p);
-  for (const p of ["/index.html", "/app/", "/api/v1/auth/signup", "/api/chat", "/webhooks/razorpay/x", "/server.mjs", "/admin/../server.mjs", "/admin/%2e%2e/.env"]) assert.deepEqual(at("admin.shop.test", p), { deny: true }, p);
+  const page = { file: "/admin/dist/index.html" };
+  const asset = { file: "/admin/dist/_astro/App.D3f_x-1.js", immutable: true };
+  assert.deepEqual(at("admin.shop.test", "/"), page);
+  assert.deepEqual(at("admin.shop.test", "/admin/_astro/App.D3f_x-1.js"), asset);
+  for (const p of ["/shopkeep-logo.svg", "/api/v1/me", "/api/v1/auth/login", "/api/v1/admin/shops"]) assert.deepEqual(at("ADMIN.shop.test", p), { file: p }, p);
+  for (const p of ["/index.html", "/app/", "/api/v1/auth/signup", "/api/chat", "/webhooks/razorpay/x", "/server.mjs", "/admin/../server.mjs", "/admin/%2e%2e/.env", "/admin/_astro/../../server.mjs"]) assert.deepEqual(at("admin.shop.test", p), { deny: true }, p);
   assert.deepEqual(at("shop.test", "/admin/"), { redirect: "https://admin.shop.test/" });
   assert.equal(at("shop.test", "/app/"), null);
-  // Without its own address it's at /admin/.
-  assert.deepEqual(adminRoute("shop.test", "/admin/", null), { file: "/admin/index.html" });
+  // Without its own address it's at /admin/, and its source files aren't served.
+  for (const p of ["/admin", "/admin/", "/admin/index.html"]) assert.deepEqual(adminRoute("shop.test", p, null), page, p);
+  assert.deepEqual(adminRoute("shop.test", "/admin/_astro/App.D3f_x-1.js", null), asset);
+  for (const p of ["/admin/package.json", "/admin/src/components/App.tsx", "/admin/stamp.mjs", "/admin/dist/index.html"]) assert.deepEqual(adminRoute("shop.test", p, null), { deny: true }, p);
   assert.equal(parseAdminUrl(""), null);
+});
+
+test("the built panel matches its source", () => {
+  assert.equal(builtStamp(), sourceStamp(), "The panel's source changed. Run: npm run build:admin");
+  const html = fs.readFileSync(new URL("../admin/dist/index.html", import.meta.url), "utf8");
+  const files = [...html.matchAll(/\/admin\/(_astro\/[\w.-]+)/g)].map((m) => m[1]);
+  assert.ok(files.length >= 2, "the page loads its script and styles");
+  for (const f of files) assert.ok(fs.existsSync(new URL(`../admin/dist/${f}`, import.meta.url)), f);
 });

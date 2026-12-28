@@ -1,0 +1,22 @@
+{
+  "name": "shopkeep-admin",
+  "private": true,
+  "type": "module",
+  "description": "Shopkeep's admin panel: Astro page, React app. Built into dist/, which the main server serves.",
+  "scripts": {
+    "dev": "astro dev",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && astro build && node stamp.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.11",
+    "astro": "^7.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  }
+}

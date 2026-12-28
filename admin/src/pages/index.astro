@@ -1,0 +1,22 @@
+---
+import "../styles/admin.css";
+import { App } from "../components/App";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Shopkeep admin</title>
+    <link rel="icon" href="/shopkeep-logo.svg" />
+  </head>
+  <body>
+    <App client:only="react">
+      <div slot="fallback" class="boot" role="status" aria-label="Loading">
+        <div class="boot-mark"><span></span><span></span><span></span></div>
+        <div class="boot-word wordmark">shopkeep</div>
+      </div>
+    </App>
+  </body>
+</html>
