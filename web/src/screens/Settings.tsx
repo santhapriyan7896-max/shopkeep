@@ -248,9 +248,11 @@ function useLive() {
   const [busy, setBusy] = useState(false);
   const { shop } = me;
   const canGoLive = shop.instagram.connected && !!me.ai;
+  const isStopped = shop.bot_enabled && !shop.billing.replies; // unpaid, or paused by Shopkeep
   return {
-    label: shop.bot_enabled ? "Your assistant is live" : "Your assistant is off",
-    description: shop.bot_enabled ? "It's replying to Instagram DMs right now, day and night."
+    label: isStopped ? "Your assistant has stopped" : shop.bot_enabled ? "Your assistant is live" : "Your assistant is off",
+    description: isStopped ? "It's switched on, but it isn't replying. See the note at the top of the screen."
+      : shop.bot_enabled ? "It's replying to Instagram DMs right now, day and night."
       : canGoLive ? "Turn it on to start replying to new Instagram DMs."
       : `Connect Instagram first${me.ai ? "." : ", and add an AI key to the server."}`,
     control: {

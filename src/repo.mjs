@@ -1,6 +1,9 @@
 // All reads and writes, as plain SQL. Every function takes `db` (or a transaction `t`)
 // first, and every query is scoped by shop_id so one shop can never see another's data.
 
+import { PLANS, TRIAL_DAYS, addDays, billingOf, indiaDate, nextDue } from "./billing.mjs";
+export { PLANS };
+
 const J = (v) => JSON.stringify(v ?? null);
 
 // ── users & shops ─────────────────────────────────────────────
@@ -26,7 +29,8 @@ export async function createAccount(db, { email, passwordHash, name, shopName, i
     await t.query("insert into shop_members (shop_id, user_id, role) values ($1, $2, 'owner')", [shop.id, user.id]);
     if (invite) {
       await t.query("update invites set used_by = $2 where id = $1", [invite.id, user.id]);
-      if (invite.plan) await t.query("update shops set plan = $2 where id = $1", [shop.id, invite.plan]);
+      // An invite with a plan starts the free trial; the first payment is due when it ends.
+      if (invite.plan) await t.query("update shops set plan = $2, due_on = $3, on_trial = true where id = $1", [shop.id, invite.plan, addDays(indiaDate(), TRIAL_DAYS)]);
       if (invite.application_id) await t.query("update applications set status = 'trial', updated_at = now() where id = $1 and status in ('new','contacted','demo')", [invite.application_id]);
     }
     return { user, shop, invite };
@@ -330,11 +334,33 @@ export const saveApplication = (db, a) =>
   db.one(
     `insert into applications (shop_name, instagram, whatsapp, sells, dms_per_day, city) values ($1,$2,$3,$4,$5,$6)
      on conflict (instagram) do update set shop_name = excluded.shop_name, whatsapp = excluded.whatsapp, sells = excluded.sells,
-       dms_per_day = excluded.dms_per_day, city = excluded.city, updated_at = now()
+       dms_per_day = excluded.dms_per_day, city = excluded.city, source = 'website', updated_at = now()
      returning id`,
     [a.shopName, a.instagram, a.whatsapp, a.sells, a.dmsPerDay, a.city],
   );
 export const listApplications = (db) => db.query("select * from applications order by created_at desc limit 500");
+const setFields = (db, table, id, fields) => {
+  const keys = Object.keys(fields); // callers pass fixed column names, never user input
+  return db.one(`update ${table} set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1 returning *`, [id, ...keys.map((k) => fields[k])]);
+};
+export const updateApplication = (db, id, fields) => setFields(db, "applications", id, { ...fields, updated_at: new Date() });
+export const deleteApplication = (db, id) => db.one("delete from applications where id = $1 returning id", [id]);
+// Adds leads by hand or from a sheet. One per Instagram handle: existing ones are left alone.
+// created_at counts down by a millisecond so the sheet's order is kept (newest first).
+export const addApplications = (db, list) =>
+  db.tx(async (t) => {
+    let added = 0;
+    for (const [i, a] of list.entries())
+      if (
+        await t.one(
+          `insert into applications (shop_name, instagram, whatsapp, sells, city, status, notes, next_on, source, created_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() - ($10::int * interval '1 millisecond')) on conflict (instagram) do nothing returning id`,
+          [a.shop_name, a.instagram, a.whatsapp, a.sells, a.city, a.status, a.notes, a.next_on, a.source, i],
+        )
+      )
+        added++;
+    return added;
+  });
 export const setApplicationStatus = (db, id, status) =>
   db.one("update applications set status = $2, updated_at = now() where id = $1 returning *", [id, status]);
 
@@ -379,11 +405,6 @@ export const aiUsage = (db, days = 7) =>
 // A "conversation" is one customer chatting within 24 hours: a customer message
 // starts a new one when that customer hadn't written for more than 24 hours.
 // Months follow India time. Test-chat messages don't count.
-export const PLANS = {
-  founding: { label: "Founding", limit: 1000 },
-  starter: { label: "Starter", limit: 1000 },
-  growth: { label: "Growth", limit: 3000 },
-};
 const MONTH_START = "date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'";
 const USAGE_SQL = (where) => `
   with m as (
@@ -405,15 +426,64 @@ export async function usage(db, shop) {
 }
 export async function listShopsWithUsage(db) {
   const shops = await db.query(
-    `select s.id, s.name, s.plan, s.bot_enabled, s.created_at, u.email, i.username as instagram
+    `select s.id, s.name, s.plan, s.bot_enabled, s.created_at, u.email, i.username as instagram,
+            s.due_on, s.on_trial, s.paused_by_admin, s.subscription_id, s.subscription_status, s.admin_notes, s.owner_whatsapp,
+            coalesce(nullif(s.owner_whatsapp, ''), nullif(a.whatsapp, ''), '') as whatsapp,
+            (select max(c.last_customer_message_at) from conversations c where c.shop_id = s.id and c.channel = 'instagram') as last_customer_at
      from shops s
      left join lateral (select us.email from shop_members sm join users us on us.id = sm.user_id where sm.shop_id = s.id order by (sm.role = 'owner') desc limit 1) u on true
      left join instagram_accounts i on i.shop_id = s.id
+     left join lateral (select ap.whatsapp from shop_members sm join invites inv on inv.used_by = sm.user_id join applications ap on ap.id = inv.application_id where sm.shop_id = s.id limit 1) a on true
      order by s.created_at desc limit 500`,
   );
   const used = new Map((await db.query(USAGE_SQL(""))).map((r) => [r.shop_id, r.used]));
-  return shops.map((s) => ({ ...s, used: used.get(s.id) || 0, limit: PLANS[s.plan] ? PLANS[s.plan].limit : null }));
+  return shops.map((s) => ({ ...s, used: used.get(s.id) || 0, limit: PLANS[s.plan] ? PLANS[s.plan].limit : null, billing: billingOf(s) }));
 }
+
+// ── Shopkeep's own billing ────────────────────────────────────
+export const updateShopAdmin = (db, id, fields) => setFields(db, "shops", id, fields);
+export const shopBySubscription = (db, subId) => db.one("select * from shops where subscription_id = $1", [subId]);
+export const billedShops = (db) => db.query("select * from shops where due_on is not null and not paused_by_admin");
+export const markBillingAlert = async (db, shopId, dueOn, kind) =>
+  !!(await db.one("insert into billing_alerts (shop_id, due_on, kind) values ($1,$2,$3) on conflict do nothing returning shop_id", [shopId, dueOn, kind]));
+export const listBillingPayments = (db) =>
+  db.query("select p.*, s.name as shop_name from billing_payments p left join shops s on s.id = p.shop_id order by p.paid_on desc, p.created_at desc limit 500");
+export const getBillingPayment = (db, id) => db.one("select * from billing_payments where id = $1", [id]);
+
+// Moves the shop's due date on and marks its lead as paying. Runs inside a transaction.
+async function applyPayment(t, shopId, paymentId, { paidOn, months, coversUntil, subscriptionId }) {
+  const shop = await t.one("select * from shops where id = $1 for update", [shopId]);
+  if (!shop) throw Object.assign(new Error("Shop not found"), { status: 404 });
+  let due = coversUntil || nextDue(shop, paidOn, months);
+  if (subscriptionId && shop.due_on && shop.due_on > due) due = shop.due_on; // Razorpay never shortens what's already paid
+  await t.query("update billing_payments set shop_id = $2, covers_until = $3, prev_due_on = $4, prev_on_trial = $5 where id = $1", [paymentId, shopId, due, shop.due_on, shop.on_trial]);
+  const row = await t.one("update shops set due_on = $2, on_trial = false, subscription_id = coalesce($3::text, subscription_id) where id = $1 returning *", [shopId, due, subscriptionId || null]);
+  await t.query(
+    `update applications set status = 'paying', updated_at = now()
+      where status <> 'not a fit' and id in (select inv.application_id from invites inv join shop_members sm on sm.user_id = inv.used_by where sm.shop_id = $1)`,
+    [shopId],
+  );
+  return { before: shop, shop: row };
+}
+// Returns null if this Razorpay payment was already recorded.
+export const recordPayment = (db, { shopId, amount, method, paidOn, months = 1, coversUntil = null, ref = null, subscriptionId = null, note = "" }) =>
+  db.tx(async (t) => {
+    const p = await t.one(
+      `insert into billing_payments (amount, method, paid_on, covers_until, ref, subscription_id, note) values ($1,$2,$3,$4,$5,$6,$7)
+       on conflict (ref) do nothing returning id`,
+      [amount, method, paidOn, coversUntil, ref, subscriptionId, note],
+    );
+    if (!p) return null;
+    return { id: p.id, ...(shopId ? await applyPayment(t, shopId, p.id, { paidOn, months, coversUntil, subscriptionId }) : {}) };
+  });
+export const assignPayment = (db, payment, shopId) =>
+  db.tx((t) => applyPayment(t, shopId, payment.id, { paidOn: payment.paid_on, months: 1, coversUntil: payment.covers_until, subscriptionId: payment.subscription_id }));
+// Removes a payment entered by mistake and puts the due date back, unless it changed since.
+export const deletePayment = (db, p) =>
+  db.tx(async (t) => {
+    await t.query("delete from billing_payments where id = $1", [p.id]);
+    if (p.shop_id) await t.query("update shops set due_on = $2, on_trial = $3 where id = $1 and due_on = $4", [p.shop_id, p.prev_due_on, p.prev_on_trial, p.covers_until]);
+  });
 export const setShopPlan = (db, shopId, plan) => db.one("update shops set plan = $2 where id = $1 returning id, plan", [shopId, plan]);
 // Returns true the first time a threshold is reached this month.
 export const markUsageAlert = async (db, shopId, month, threshold) =>

@@ -7,7 +7,7 @@ services:
     name: shopkeep
     runtime: node
     plan: free # for real shops use a paid plan: the free one sleeps when idle, so the first DM after a quiet spell is answered about a minute late
-    buildCommand: npm ci --omit=dev
+    buildCommand: npm ci --omit=dev # the owner app and admin panel are committed already built
     startCommand: node server.mjs
     healthCheckPath: /healthz
     envVars:

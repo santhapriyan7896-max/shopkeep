@@ -16,6 +16,8 @@ import crypto from "node:crypto";
 import { openDb } from "./src/db.mjs";
 import { makeAi } from "./src/ai.mjs";
 import { createApp } from "./src/app.mjs";
+import { PAYMENT_FIELD } from "./src/agent.mjs";
+import { adminRoute, parseAdminUrl } from "./src/admin-host.mjs";
 
 import "./catalog.js";
 import "./validate.js";
@@ -23,6 +25,7 @@ import "./bot.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3033);
+const ADMIN_URL = parseAdminUrl(process.env.ADMIN_URL);
 const MODEL = process.env.SHOPKEEP_MODEL || "claude-opus-5-5";
 const C = globalThis.SK_CATALOG;
 const byId = Object.fromEntries(C.products.map((p) => [p.id, p]));
@@ -110,6 +113,7 @@ async function startProduct() {
         googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
         googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
         adminEmails: process.env.ADMIN_EMAILS || "",
+        adminUrl: ADMIN_URL ? ADMIN_URL.origin + "/" : "",
       },
     });
     console.log(`Owner app: on (${db.kind === "postgres" ? "Supabase / Postgres" : "local database in .data/"}, AI ${ai ? `${ai.provider}${ai.via ? ` via ${ai.via}` : ""} · ${ai.model}` : "off"}, Instagram ${unifiedLogin ? (process.env.META_CONFIG_ID ? "configured (Unified login)" : "not configured") : "configured (Instagram login)"})`);
@@ -166,7 +170,7 @@ Facts
 - Size help: S ≤55 kg, M 56–65 kg, L 66–76 kg, XL 77–86 kg, XXL above. Player versions are slim-fit, so suggest one size up for a loose fit. For boots, use their normal UK shoe size.
 
 Taking an order
-- When product, size and version (if the product has several prices) are settled and the customer wants it, ask for name, phone number and full address with pincode, then COD or UPI.
+- When product, size and version (if the product has several prices) are settled and the customer wants it, ask for name, phone number and full address with pincode, then ask how they want to pay: COD or UPI. Wait for their answer; never choose for them, even if they already sent everything else.
 - Then call save_order. It checks the phone number (10 digits, starting 6–9) and the address (valid pincode that matches the city, door number). If it returns an error, ask the customer to fix just that one thing, then call save_order again.
 - UPI: the order waits for payment. A "Tap to pay" card appears under your message automatically; tell them to pay with it and that the order confirms as soon as the payment goes through. Don't write any link yourself.
 - COD: the order goes to the team for review; tell them the team will verify and confirm by morning.
@@ -198,7 +202,7 @@ const TOOLS = [
         phone: { type: "string" },
         address: { type: "string" },
         pincode: { type: "string" },
-        payment: { type: "string", enum: ["COD", "UPI"] },
+        payment: PAYMENT_FIELD,
       },
       required: ["product_id", "version", "size", "print_text", "customer_name", "phone", "address", "pincode", "payment"],
       additionalProperties: false,
@@ -253,6 +257,7 @@ function runTool(name, input, events, ctx) {
     if (!check.pinOk) return { error: "Pincode missing or not valid. Ask for the 6 digit pincode." };
     if (check.cityMatch === false) return { error: `Pincode ${check.pincode} is in ${check.area || check.state}, but the address says ${check.city}. Ask which is correct.` };
     if (!check.hasDoor) return { error: "Address has no door / house number. Ask for it." };
+    if (!["UPI", "COD"].includes(input.payment)) return { error: "Not booked yet: the customer hasn't said how they want to pay. Ask them: UPI or COD?" };
     const item = (p.versions ? p.versions[input.version] ?? Math.min(...Object.values(p.versions)) : p.price) + (input.print_text ? C.shop.printPrice : 0);
     const ship = item >= C.shop.shipping.freeAbove ? 0 : C.shop.shipping.charge;
     const cod = input.payment === "COD" ? C.shop.codFee : 0;
@@ -471,7 +476,7 @@ const CANONICAL = (() => {
 })();
 const isPage = (p) => !/^\/(api|webhooks|auth|healthz)(\/|$)/.test(p);
 
-// The React owner app, once built (`npm run web:build`). Without a build, /app/ is the older app in app/.
+// The React owner app. Its build is committed, so run `npm run web:build` after changing web/. Without a build, /app/ is the older app in app/.
 const NEW_APP = path.join(here, "web", "dist");
 const hasNewApp = await fs.access(path.join(NEW_APP, "index.html")).then(() => true, () => false);
 
@@ -482,6 +487,20 @@ const server = http.createServer(async (req, res) => {
   if (CANONICAL && host.endsWith(".onrender.com") && (req.method === "GET" || req.method === "HEAD") && isPage(url.pathname)) {
     res.writeHead(301, { Location: CANONICAL.origin + url.pathname + url.search });
     return res.end();
+  }
+  const adminPage = adminRoute(host, url.pathname, ADMIN_URL);
+  if (adminPage) {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("X-Frame-Options", "DENY");
+    if (adminPage.redirect) {
+      res.writeHead(302, { Location: adminPage.redirect });
+      return res.end();
+    }
+    if (adminPage.deny) {
+      res.writeHead(404);
+      return res.end("Not found");
+    }
+    url.pathname = adminPage.file;
   }
   try {
     if (url.pathname === "/healthz") {
@@ -530,7 +549,7 @@ const server = http.createServer(async (req, res) => {
     const root = isNewApp ? NEW_APP : here;
     const file = path.normalize(path.join(root, isNewApp ? rel.slice("/app".length) : rel));
     const ext = path.extname(file).toLowerCase();
-    if (!file.startsWith(root + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales|web)\//.test(rel) || !TYPES[ext]) {
+    if (!file.startsWith(root + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales|web|private|admin(?!\/dist))\//.test(rel) || !TYPES[ext]) {
       res.writeHead(404);
       return res.end("Not found");
     }
@@ -543,7 +562,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(206, { "Content-Type": TYPES[ext], "Content-Range": `bytes ${start}-${end}/${data.length}`, "Accept-Ranges": "bytes", "Content-Length": end - start + 1 });
       return res.end(data.subarray(start, end + 1));
     }
-    res.writeHead(200, { "Content-Type": TYPES[ext], "Cache-Control": "no-store", ...(ext === ".mp4" ? { "Accept-Ranges": "bytes" } : {}) });
+    res.writeHead(200, { "Content-Type": TYPES[ext], "Cache-Control": adminPage?.immutable ? "public, max-age=31536000, immutable" : "no-store", ...(ext === ".mp4" ? { "Accept-Ranges": "bytes" } : {}) });
     res.end(data);
   } catch (err) {
     if (err.code === "ENOENT" || err.code === "EISDIR") {

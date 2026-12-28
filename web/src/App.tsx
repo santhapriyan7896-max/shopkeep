@@ -4,6 +4,7 @@ import { Center } from "@astryxdesign/core/Center";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { api, whenSignedOut, type Me, type Stats } from "./lib/api";
+import { useBillingBanner } from "./lib/billing";
 import { SessionContext, useLoad, useSession, useUi } from "./lib/app";
 import { COMPACT } from "./lib/parts";
 import { replaceHash, RouteContext, useAddress } from "./lib/route";
@@ -92,6 +93,7 @@ function Shell() {
   if (!isSettings) under.current = address;
   const route = isSettings && under.current.name === "settings" ? HOME : under.current;
   useLiveUpdates();
+  const billing = useBillingBanner();
   const hasTopBar = useMediaQuery(COMPACT); // on phones and small tablets the heading sits in a one-line bar
   const { data: stats } = useLoad(() => api<Stats>("/stats"), [route.name]);
   // A phone on its side has little height: an open chat gets all of it (it has its own Back button).
@@ -111,6 +113,7 @@ function Shell() {
     <RouteContext value={route}>
       <AppShell
         variant="section"
+        banner={billing}
         mobileNav={{ breakpoint: "lg" }}
         sideNav={isShort && name === "inbox" && route.param ? undefined :
           <Sidebar screen={name} stats={stats} isTopBar={hasTopBar} isSettings={isSettings} />

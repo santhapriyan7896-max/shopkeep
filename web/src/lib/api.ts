@@ -9,6 +9,7 @@ export type Settings = {
 export type Shop = {
   id: string; name: string; order_prefix: string; bot_enabled: boolean; settings: Settings;
   logo_url: string | null;
+  billing: { status: "free" | "trial" | "active" | "due" | "stopped" | "paused"; replies: boolean; due_on: string | null; stops_on: string | null; price: number | null };
   instagram: { connected: boolean; username?: string; expires_at?: string | null; needs_account_id?: boolean };
   payments: { key_id: string; test_mode: boolean } | null;
   urls: { razorpay_webhook: string; razorpay_webhook_secret: string };

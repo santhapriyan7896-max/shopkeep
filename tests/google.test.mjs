@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { openDb } from "../src/db.mjs";
 import { createApp } from "../src/app.mjs";
+import { adminRoute } from "../src/admin-host.mjs";
 
 const ADMIN_HOST = "admin.shop.test";
 let server, port, db, app;
@@ -119,7 +120,7 @@ test("a Google-only account has no password anyone can guess, and can set one", 
   assert.equal((await browser().google(kavya)).location, "/app/", "Google still works");
 });
 
-test("an invite link works through Google, once", async () => {
+test("an invite link works through Google, once, and starts the trial", async () => {
   const boss = browser();
   await signUp(boss, "boss@coge.test");
   const inv = (await boss.post("/admin/invites", { shop_name: "Kovai Kicks", plan: "founding" })).data.invite;
@@ -129,7 +130,7 @@ test("an invite link works through Google, once", async () => {
   const p = (await b.get("/api/v1/auth/google/pending")).data;
   assert.deepEqual([p.step, p.shop_name, p.code_required], ["signup", "Kovai Kicks", false]);
   assert.equal((await b.post("/auth/google/signup", { shop_name: "Kovai Kicks" })).status, 200);
-  assert.equal((await b.me()).data.shop.name, "Kovai Kicks");
+  assert.equal((await b.me()).data.shop.billing.status, "trial");
   const second = browser();
   await second.google({ sub: "g-ravi", email: "ravi@gmail.com" }, { query: `?invite=${token}` });
   assert.equal((await second.post("/auth/google/signup", { shop_name: "Free ride" })).status, 410);
@@ -195,6 +196,10 @@ test("the admin panel signs in on its own address, admins only", async () => {
   const owner = browser(ADMIN_HOST);
   await owner.google(kavya);
   assert.equal((await owner.get("/api/v1/admin/shops")).status, 403, "a shop owner gets nothing here");
+
+  const url = new URL(`https://${ADMIN_HOST}`);
+  for (const p of ["/auth/google/start", "/auth/google/callback", "/api/v1/auth/google/link", "/api/v1/auth/google/pending"]) assert.deepEqual(adminRoute(ADMIN_HOST, p, url), { file: p });
+  for (const p of ["/api/v1/auth/google/signup", "/auth/instagram/callback", "/auth/google/x"]) assert.deepEqual(adminRoute(ADMIN_HOST, p, url), { deny: true });
 });
 
 test("without Google keys there's no button and no route", async () => {

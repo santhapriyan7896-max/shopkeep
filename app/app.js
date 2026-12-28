@@ -256,8 +256,29 @@ function paintShell() {
   $("#shop-name").textContent = s.name;
   $("#shop-avatar").textContent = (s.name.trim()[0] || "S").toUpperCase();
   const b = $("#bot-state");
-  b.textContent = s.bot_enabled ? "Assistant on" : "Assistant off";
-  b.className = s.bot_enabled ? "on" : "";
+  const on = s.bot_enabled && s.billing.replies;
+  b.textContent = !s.billing.replies ? "Assistant stopped" : on ? "Assistant on" : "Assistant off";
+  b.className = on ? "on" : "";
+  paintBilling(s);
+}
+// Shopkeep's own fee: a strip above every screen when it's due, or when replies have stopped.
+function paintBilling(s) {
+  const { status, due_on, stops_on, price } = s.billing;
+  const day = (ymd) => new Date(ymd + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  const left = due_on ? Math.ceil((Date.parse(due_on + "T00:00:00+05:30") - Date.now()) / 86400_000) : 99;
+  const amount = price ? ` of ${rupees(price)}` : "";
+  const [tone, title, text] =
+    status === "stopped" ? ["bad", "Your assistant has stopped replying", `The payment${amount} due on ${day(due_on)} hasn't arrived. You can still read chats and reply yourself. It starts again as soon as you pay.`]
+    : status === "paused" ? ["bad", "Your assistant is paused", "Shopkeep paused it. You can still read chats and reply yourself. Message us to turn it back on."]
+    : status === "due" ? ["warn", `Payment due: ${price ? rupees(price) : "your Shopkeep plan"}`, `It was due on ${day(due_on)}. Without it, the assistant stops replying on ${day(stops_on)}.`]
+    : status === "trial" && left <= 3 ? ["info", `Your free trial ends on ${day(due_on)}`, `Pay the first month${amount} to keep the assistant replying.`]
+    : [];
+  const box = $("#billing");
+  box.hidden = !tone;
+  if (!tone) return;
+  box.className = `billing ${tone}`;
+  const msg = status === "paused" ? `Hi CoGe, please turn the assistant back on for ${s.name}.` : `Hi CoGe, I want to pay for Shopkeep for ${s.name}.`;
+  box.innerHTML = `<div class="grow"><b>${esc(title)}</b><span>${esc(text)}</span></div><a class="btn sm" href="https://wa.me/917845430208?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${status === "paused" ? "Message us" : "Pay on WhatsApp"}</a>`;
 }
 
 window.addEventListener("hashchange", () => {
@@ -787,7 +808,6 @@ const SETTINGS_SECTIONS = [
   { id: "delivery", label: "Delivery & payments", sub: "Fees, UPI, cash on delivery", icon: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>' },
   { id: "knowledge", label: "Answers & policies", sub: "Returns, offers, FAQs", icon: '<path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/>' },
   { id: "account", label: "Account", sub: "Password, sign out", icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
-  { id: "admin", label: "Admin", sub: "Invites, shops, applications", icon: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', admin: true },
 ];
 
 async function settings() {
@@ -800,8 +820,7 @@ async function settings() {
   const igError = q.get("ig") === "error" ? q.get("reason") || "Couldn't connect" : null;
   if (q.get("ig") === "cancelled") toast("Instagram connection cancelled");
   if (q.get("ig") === "need_id") toast("Almost there: enter your Instagram account ID");
-  const sections = SETTINGS_SECTIONS.filter((x) => !x.admin || state.me.user.is_admin);
-  const sec = sections.find((x) => x.id === state.param) || sections[0];
+  const sec = SETTINGS_SECTIONS.find((x) => x.id === state.param) || SETTINGS_SECTIONS[0];
   if (q.get("ig")) history.replaceState(null, "", `#settings${sec.id === "general" ? "" : "/" + sec.id}`);
 
   const f = (name, label, opts = {}) => {
@@ -887,39 +906,12 @@ async function settings() {
         ${state.me.user.has_password ? `<label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>` : ""}
         <label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"><span class="hint">At least 8 characters</span></label>
       </div><div class="scard-foot"><button class="btn primary">${state.me.user.has_password ? "Change password" : "Set password"}</button></div></div></form>`;
-  } else if (sec.id === "admin") {
-    body = `
-      <section class="card scard" id="aiusage-card"><header><h2>AI usage</h2><p>Every request to the AI today: your shops' assistants, the demo on the website, and checks when the server starts. Counted in India time.</p></header>
-        <div class="scard-body" id="aiusage">${skelRows(2)}</div>
-      </section>
-      <section class="card scard" id="invites-card"><header><h2>Invite links</h2><p>Each link creates one shop account, then stops working. Unused links expire after 14 days. The shop starts on the plan you pick.</p></header>
-        <div class="scard-body"><form id="inviteform" class="row wrap">
-          <input name="shop_name" class="grow" placeholder="Shop name (optional, fills in their form)">
-          <select name="plan" id="inviteplan"><option value="founding">Founding</option></select>
-          <button class="btn primary">Make invite link</button>
-        </form>
-        <div id="invitenew" hidden></div></div>
-        <div id="invites">${skelRows(3)}</div>
-      </section>
-      <section class="card scard"><header><h2>Founding-spot applications</h2><p>From the form on the website. Message them on WhatsApp, keep the status up to date, and send an invite when they say yes.</p></header>
-        <div id="applications">${skelRows(3)}</div>
-      </section>
-      <section class="card scard"><header><h2>Shops, plans and usage</h2><p>Set each shop's plan once they pay. Conversations are counted for this month (India time). Shops get an alert at 80% and 100%.</p></header>
-        <div id="adminshops">${skelRows(3)}</div>
-      </section>
-      <section class="card scard"><header><h2>Password reset link</h2><p>For a shop owner who forgot their password. Make a link, check it's really them, and send it on WhatsApp. It works once, for 24 hours.</p></header>
-        <div class="scard-body"><form id="resetlinkform" class="row">
-          <input name="email" type="email" class="grow" placeholder="Owner's account email" required>
-          <button class="btn primary">Make link</button>
-        </form>
-        <div class="copy" id="resetlink" hidden style="margin-top:10px"><input readonly><button type="button" class="btn sm">Copy</button></div></div>
-      </section>`;
   }
 
   view.innerHTML = `
     <div class="page-head"><div class="grow"><h1>Settings</h1><p class="page-sub">How your assistant works and what it knows about your shop.</p></div></div>
     <div class="settings-layout">
-      <nav class="snav">${sections.map((x) => `<a href="#settings${x.id === "general" ? "" : "/" + x.id}" class="${x.id === sec.id ? "on" : ""}"><svg viewBox="0 0 24 24">${x.icon}</svg><span><b>${x.label}</b><small>${x.sub}</small></span></a>`).join("")}</nav>
+      <nav class="snav">${SETTINGS_SECTIONS.map((x) => `<a href="#settings${x.id === "general" ? "" : "/" + x.id}" class="${x.id === sec.id ? "on" : ""}"><svg viewBox="0 0 24 24">${x.icon}</svg><span><b>${x.label}</b><small>${x.sub}</small></span></a>`).join("")}${state.me.user.is_admin ? `<a href="${esc(safeUrl(new URL(state.me.user.admin_url, location.href).href))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>Admin panel</b><small>Leads, shops, payments</small></span></a>` : ""}</nav>
       <div class="settings">${body}</div>
     </div>`;
   if (state.settingsSec !== sec.id) $(".settings").classList.add("enter");
@@ -1001,195 +993,7 @@ async function settings() {
       }
       toast("Password changed");
     });
-  if ($("#resetlinkform"))
-    $("#resetlinkform").onsubmit = guard(async (e) => {
-      e.preventDefault();
-      const { url, email } = await api("/admin/reset-link", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
-      const box = $("#resetlink");
-      box.hidden = false;
-      $("input", box).value = url;
-      $("button", box).onclick = () => navigator.clipboard.writeText(url).then(() => toast(`Link for ${email} copied`));
-    });
-  if ($("#applications")) loadApplications();
-  if ($("#invites")) {
-    loadInvites();
-    $("#inviteform").onsubmit = guard(async (e) => {
-      e.preventDefault();
-      const { invite } = await api("/admin/invites", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
-      e.target.reset();
-      showNewInvite(invite);
-      loadInvites();
-    });
-  }
-  if ($("#adminshops")) loadAdminShops();
-  if ($("#aiusage")) loadAiUsage();
 }
-const skelRows = (n) => `<div class="sk-rows">${Array.from({ length: n }, () => `<div class="sk sk-line w80"></div>`).join("")}</div>`;
-
-async function loadAdminShops() {
-  const box = $("#adminshops");
-  let data;
-  try {
-    data = await api("/admin/shops");
-  } catch (err) {
-    box.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
-    return;
-  }
-  const { shops, plans } = data;
-  if (!shops.length) {
-    box.innerHTML = `<p class="empty">No shops yet.</p>`;
-    return;
-  }
-  const n = (v) => Number(v).toLocaleString("en-IN");
-  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Owner</th><th>Assistant</th><th>Conversations</th><th>Plan</th></tr></thead><tbody>
-    ${shops.map((s) => {
-      const pct = s.limit ? Math.round((s.used / s.limit) * 100) : null;
-      const tone = pct >= 100 ? "needs" : pct >= 80 ? "review" : "";
-      return `<tr>
-        <td><b>${esc(s.name)}</b>${s.instagram ? `<div class="muted small">@${esc(s.instagram)}</div>` : ""}</td>
-        <td class="small">${esc(s.email || "–")}</td>
-        <td><span class="pill">${s.bot_enabled ? "On" : "Off"}</span></td>
-        <td>${n(s.used)}${s.limit ? ` <span class="muted small">/ ${n(s.limit)}</span> <span class="pill ${tone}">${pct}%</span>` : ""}</td>
-        <td><select data-shop="${s.id}"><option value="">Trial / none</option>${plans.map((p) => `<option value="${p.id}"${p.id === s.plan ? " selected" : ""}>${esc(p.label)} (${n(p.limit)})</option>`).join("")}</select></td>
-      </tr>`;
-    }).join("")}
-  </tbody></table></div>`;
-  box.querySelectorAll("select[data-shop]").forEach((sel) => {
-    sel.onchange = guard(async () => {
-      await api(`/admin/shops/${sel.dataset.shop}/plan`, { method: "POST", body: { plan: sel.value || null } });
-      toast(sel.value ? `Plan set to ${sel.selectedOptions[0].textContent}` : "Plan cleared");
-      loadAdminShops();
-    });
-  });
-}
-
-async function loadApplications() {
-  const box = $("#applications");
-  let data;
-  try {
-    data = await api("/admin/applications");
-  } catch (err) {
-    box.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
-    return;
-  }
-  const { applications: list, statuses } = data;
-  if (!list.length) {
-    box.innerHTML = `<p class="empty">No applications yet.</p>`;
-    return;
-  }
-  const hello = (a) => encodeURIComponent(`Hi, this is CoGe from Shopkeep. Thanks for applying for a founding spot for ${a.shop_name}! When's a good time for a quick 15-minute demo?`);
-  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Contact</th><th>Sells</th><th>DMs a day</th><th>Applied</th><th>Status</th><th></th></tr></thead><tbody>
-    ${list.map((a) => `<tr>
-      <td><b>${esc(a.shop_name)}</b>${a.city ? `<div class="muted small">${esc(a.city)}</div>` : ""}</td>
-      <td><a href="https://instagram.com/${encodeURIComponent(a.instagram)}" target="_blank" rel="noopener">@${esc(a.instagram)}</a>
-        <div class="small"><a href="https://wa.me/91${esc(a.whatsapp)}?text=${hello(a)}" target="_blank" rel="noopener">WhatsApp ${esc(a.whatsapp)}</a></div></td>
-      <td>${esc(a.sells) || `<span class="muted">–</span>`}</td>
-      <td>${esc(a.dms_per_day) || `<span class="muted">–</span>`}</td>
-      <td class="muted small">${when(a.created_at)}</td>
-      <td><select data-app="${a.id}">${statuses.map((st) => `<option${st === a.status ? " selected" : ""}>${st}</option>`).join("")}</select></td>
-      <td><button class="btn sm" data-invite="${a.id}">Invite</button></td>
-    </tr>`).join("")}
-  </tbody></table></div>`;
-  box.querySelectorAll("select[data-app]").forEach((sel) => {
-    sel.onchange = guard(async () => {
-      await api(`/admin/applications/${sel.dataset.app}`, { method: "POST", body: { status: sel.value } });
-      toast(`Marked ${sel.value}`);
-    });
-  });
-  box.querySelectorAll("[data-invite]").forEach((b) => {
-    b.onclick = guard(async () => {
-      const { invite } = await api("/admin/invites", { method: "POST", body: { application_id: b.dataset.invite, plan: "founding" } });
-      showNewInvite(invite);
-      loadInvites();
-      loadApplications();
-      $("#invites-card").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
-}
-
-// ── AI usage (admin) ──────────────────────────────────────────
-async function loadAiUsage() {
-  const box = $("#aiusage");
-  let d;
-  try {
-    d = await api("/admin/ai-usage");
-  } catch (err) {
-    box.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
-    return;
-  }
-  const t = d.today;
-  const n = (x) => x.toLocaleString("en-IN");
-  const max = Math.max(1, ...d.days.map((x) => x.requests));
-  const label = (day) => new Date(day + "T12:00:00").toLocaleDateString("en-IN", { weekday: "short" });
-  box.innerHTML = `
-    <div class="ai-line">
-      <div class="ai-big"><b>${n(t.requests)}</b><span>AI requests today</span></div>
-      <div class="ai-split"><span><i class="dot shops"></i>${n(t.shops)} for shops</span><span><i class="dot demo"></i>${n(t.demo)} website demo</span>${t.startup ? `<span><i class="dot boot"></i>${n(t.startup)} server start checks</span>` : ""}</div>
-      <span class="pill ${t.limit_hits ? "needs" : "on"}">${t.limit_hits ? `Hit the limit ${n(t.limit_hits)}×` : "No limit hits"}</span>
-    </div>
-    ${t.limit_hits ? `<p class="ai-warn">The free daily limit ran out ${n(t.limit_hits)} time${t.limit_hits > 1 ? "s" : ""} today. Shopkeep switched to another model where it could; otherwise customers got your holding message and the chat was flagged. Time to turn on billing in Google AI Studio.</p>` : ""}
-    <div class="ai-days">${d.days.map((x) => `<div class="ai-day${x.limit_hits ? " hit" : ""}" title="${n(x.requests)} requests${x.limit_hits ? `, ${x.limit_hits} limit hits` : ""}"><div class="bar"><i style="height:${Math.round((x.requests / max) * 100)}%"></i></div><b>${n(x.requests)}</b><span>${label(x.day)}</span></div>`).join("")}</div>
-    <p class="muted small" style="margin:12px 0 0">${d.ai ? `Using ${esc(d.ai.provider === "gemini" ? "Gemini" : "Claude")}${d.ai.via ? ` via ${esc(d.ai.via)}` : ""} · <span class="mono">${esc(d.ai.model)}</span>. ` : ""}${d.ai && d.ai.via ? `Shops' replies are paid from the ${esc(d.ai.via)} wallet; the website demo uses your Google key.` : "Your daily limit is in Google AI Studio → Usage."} A customer reply usually takes 1 request; taking an order takes 2–3.</p>`;
-}
-
-// ── invite links (admin) ──────────────────────────────────────
-const inviteMessage = (inv) =>
-  `Hi! Here's your Shopkeep invite${inv.shop_name ? ` for ${inv.shop_name}` : ""}:\n${inv.url}\n\nIt works once and is valid for 14 days. After you sign up, the setup walks you through connecting Instagram, adding products and payments. Message me here if you get stuck.\n\nCoGe, Shopkeep`;
-const inviteWhatsApp = (inv) => `https://wa.me/${inv.application && inv.application.whatsapp ? "91" + inv.application.whatsapp : ""}?text=${encodeURIComponent(inviteMessage(inv))}`;
-
-function showNewInvite(inv) {
-  const box = $("#invitenew");
-  box.hidden = false;
-  box.innerHTML = `<div class="invite-new">
-    <p><b>Invite link${inv.shop_name ? ` for ${esc(inv.shop_name)}` : ""}</b> · ${esc(inv.plan || "no plan")}</p>
-    <div class="copy"><input readonly value="${esc(inv.url)}"><button type="button" class="btn sm" id="invcopy">Copy</button></div>
-    <div class="row" style="margin-top:8px;gap:8px"><a class="btn primary sm" href="${esc(inviteWhatsApp(inv))}" target="_blank" rel="noopener">Send on WhatsApp${inv.application && inv.application.whatsapp ? ` to ${esc(inv.application.whatsapp)}` : ""}</a><button type="button" class="btn sm" id="invcopymsg">Copy message</button></div>
-  </div>`;
-  $("#invcopy").onclick = () => navigator.clipboard.writeText(inv.url).then(() => toast("Link copied"));
-  $("#invcopymsg").onclick = () => navigator.clipboard.writeText(inviteMessage(inv)).then(() => toast("Message copied"));
-}
-
-async function loadInvites() {
-  const box = $("#invites");
-  let data;
-  try {
-    data = await api("/admin/invites");
-  } catch (err) {
-    box.innerHTML = `<p class="empty">${esc(err.message)}</p>`;
-    return;
-  }
-  const sel = $("#inviteplan");
-  if (sel && sel.options.length < 2) sel.innerHTML = data.plans.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join("") + `<option value="">No plan (trial)</option>`;
-  const list = data.invites;
-  if (!list.length) {
-    box.innerHTML = `<p class="empty">No invite links yet.</p>`;
-    return;
-  }
-  const status = (i) =>
-    i.status === "used" ? `<span class="pill on">Used</span><div class="muted small">${esc(i.used_by_email || "")} · ${when(i.used_at)}</div>`
-    : i.status === "expired" ? `<span class="pill">Expired</span>`
-    : `<span class="pill needs">Open</span><div class="muted small">until ${new Date(i.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>`;
-  box.innerHTML = `<div class="scroll-x"><table class="table"><thead><tr><th>Shop</th><th>Plan</th><th>Made</th><th>Status</th><th></th></tr></thead><tbody>
-    ${list.map((i) => `<tr>
-      <td><b>${esc(i.shop_name) || `<span class="muted">–</span>`}</b>${i.application ? `<div class="muted small">@${esc(i.application.instagram)}</div>` : ""}</td>
-      <td>${esc(i.plan || "trial")}</td>
-      <td class="muted small">${when(i.created_at)}</td>
-      <td>${status(i)}</td>
-      <td class="nowrap">${i.status === "open" ? `<button class="btn sm" data-show="${i.id}">Link</button> <button class="btn danger sm" data-revoke="${i.id}">Cancel</button>` : ""}</td>
-    </tr>`).join("")}
-  </tbody></table></div>`;
-  box.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => {
-    showNewInvite(list.find((i) => i.id === b.dataset.show));
-    $("#invites-card").scrollIntoView({ behavior: "smooth", block: "start" });
-  }));
-  box.querySelectorAll("[data-revoke]").forEach((b) => (b.onclick = guard(async () => {
-    if (!(await confirmDlg("Cancel this invite link?", "Nobody will be able to sign up with it."))) return;
-    await api(`/admin/invites/${b.dataset.revoke}`, { method: "DELETE" });
-    toast("Invite cancelled");
-    loadInvites();
-  })));
-}
-
 
 // ── Setup wizard ──────────────────────────────────────────────
 // One question at a time for new shops: Instagram → products → shop basics →

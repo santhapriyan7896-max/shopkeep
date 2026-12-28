@@ -23,5 +23,5 @@ desktop.ini
 # local database + secret (npm start without DATABASE_URL)
 .data/
 
-# React owner app build (npm run web:build)
-web/dist/
+# Astro's generated types (the builds in admin/dist and web/dist ARE committed: Render serves them as is)
+admin/.astro/

@@ -39,7 +39,7 @@ export function Sidebar({ screen, stats, isTopBar, isSettings }: Props) {
           heading={me.shop.name}
           icon={me.shop.logo_url ? <ShopLogo size={isTopBar ? "sm" : 40} /> : undefined}
           superheading={isTopBar ? undefined : "shopkeep"}
-          subheading={isTopBar ? undefined : me.shop.bot_enabled ? "Assistant on" : "Assistant off"}
+          subheading={isTopBar ? undefined : !me.shop.billing.replies ? "Assistant stopped" : me.shop.bot_enabled ? "Assistant on" : "Assistant off"}
           headingHref="#home"
         />
       }

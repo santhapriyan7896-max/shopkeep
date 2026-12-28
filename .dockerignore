@@ -1,4 +1,5 @@
 node_modules
+admin/node_modules
 .env
 .env.*
 .git
