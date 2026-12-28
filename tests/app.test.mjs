@@ -377,6 +377,8 @@ test("payment method: never guessed; asked for unless the shop has only one", as
   assert.ok(codOnly.order_number, "only COD offered: no need to ask");
   // By number, not "the newest": orders saved in the same millisecond have no newest.
   assert.equal((await db.one("select payment from orders where shop_id = $1 and number = $2", [shop.id, codOnly.order_number])).payment, "COD");
+  // Later tests take "the order waiting for review", so leave none behind.
+  await db.query("delete from orders where conversation_id in (select id from conversations where shop_id = $1 and external_id like 'pay-%')", [shop.id]);
   // Answering "the first one" is fine once the assistant has asked.
   assert.ok(paymentDiscussed([{ role: "assistant", content: "UPI or COD?" }, { role: "user", content: "first one" }]));
   assert.ok(!paymentDiscussed([{ role: "user", content: "L size venum, code iruka?" }]));
