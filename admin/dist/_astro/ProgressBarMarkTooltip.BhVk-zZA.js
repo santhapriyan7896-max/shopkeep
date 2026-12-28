@@ -1,1 +1,0 @@
-import{t}from"./Tooltip._E3F-hwE.js";import{h as e}from"./touchEndMark.Bpdr1iO_.js";var n=e();function r({content:e,children:r}){return n.jsx(t,{content:e,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The shop from shop setup (lib/scenes.tsx), simplified to stay clear at 16 pixels -->
-  <rect width="64" height="64" rx="14" fill="#1c1c1c"/>
-  <path d="M13 26h38v28H13z" fill="#e2b623"/>
-  <path d="M18 36h12v10H18z" fill="#1c1c1c"/>
-  <path d="M35 36h11v18H35z" fill="#51b2a0"/>
-  <path d="M8 11h12v17a6 6 0 0 1-12 0zM32 11h12v17a6 6 0 0 1-12 0z" fill="#e8843c"/>
-  <path d="M20 11h12v17a6 6 0 0 1-12 0zM44 11h12v17a6 6 0 0 1-12 0z" fill="#f4f4f4"/>
-</svg>
