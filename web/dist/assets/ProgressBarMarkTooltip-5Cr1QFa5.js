@@ -1,1 +1,0 @@
-import{li as e,rc as t}from"./index-CgW9-SUe.js";var n=t();function r({content:t,children:r}){return n.jsx(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

@@ -23,7 +23,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SettingsPage[] }[] = [
   {
     label: "Account",
     pages: [
-      { id: "account", label: "Account", sub: "Your sign-in for Shopkeep.", icon: CircleUserRound, finds: ["Change password", "Sign out"] },
+      { id: "account", label: "Account", sub: "Your sign-in for Shopkeep.", icon: CircleUserRound, finds: ["Change password", "Install app", "Sign out"] },
       { id: "appearance", label: "Appearance", sub: "How Shopkeep looks on this device.", icon: Paintbrush, finds: ["Light and dark"] },
       { id: "admin", label: "Admin", sub: "For Shopkeep's own team.", icon: ShieldCheck, isAdmin: true, finds: ["AI usage", "Invite links", "Founding-spot applications", "Shops, plans and usage", "Password reset link"] },
     ],

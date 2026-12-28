@@ -128,7 +128,7 @@ test("an invite with a plan starts a 14-day trial; without one the shop isn't bi
   assert.equal((await owner.post("/auth/signup", { email: "kicks@shop.test", password: "owner password", shop_name: "Kovai Kicks", invite: inv.url.split("#join=")[1] })).status, 200);
   const me = (await owner.get("/me")).data;
   shopId = me.shop.id;
-  assert.deepEqual([me.shop.billing.status, me.shop.billing.due_on, me.shop.billing.price], ["trial", addDays(today, 14), 1499]);
+  assert.deepEqual([me.shop.billing.status, me.shop.billing.due_on, me.shop.billing.price], ["trial", addDays(today, 14), 999]);
   assert.equal(me.user.admin_url, undefined, "owners aren't told where the panel is");
   assert.equal((await admin.get("/me")).data.user.admin_url, "https://admin.shop.test/");
   assert.equal((await admin.get("/me")).data.shop.billing.status, "free");

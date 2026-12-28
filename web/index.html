@@ -15,6 +15,11 @@
       .astryx-side-nav > * { overscroll-behavior-y: none; } /* the menu, when it is taller than the screen */
     </style>
     <link rel="icon" type="image/svg+xml" href="./src/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The bar around the app; lib/appearance.tsx changes it when light or dark is picked by hand -->
+    <meta name="theme-color" content="#f1f1f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b1b1b" media="(prefers-color-scheme: dark)" />
     <title>Shopkeep</title>
   </head>
   <body>

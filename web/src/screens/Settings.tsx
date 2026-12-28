@@ -23,12 +23,13 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
-  AtSign, Banknote, Bot, Clock, Gift, Hash, Hourglass, Image as ImageIcon, IndianRupee, KeyRound, LogOut, MapPin, MessageCircleQuestion, MessageSquareText,
+  AtSign, Banknote, Bot, Clock, Download, Gift, Hash, Hourglass, Image as ImageIcon, IndianRupee, KeyRound, LogOut, MapPin, MessageCircleQuestion, MessageSquareText,
   Moon, PackageOpen, Phone, Search, Smartphone, Store, Tag, Timer, Truck, Undo2, UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 import { api, type Settings as ShopSettings } from "../lib/api";
 import { useSession, useUi } from "../lib/app";
 import { AppearancePicker } from "../lib/appearance";
+import { useInstall } from "../lib/install";
 import { connectInstagram, useInstagramResult } from "../lib/instagram";
 import { LogoPicker } from "../lib/logo";
 import { ActionButton, TwoLines } from "../lib/parts";
@@ -434,6 +435,7 @@ function Account() {
   const { me, refreshMe, signOut } = useSession();
   const hasPassword = me.user.has_password; // no: they only use Google
   const { run, notify } = useUi();
+  const app = useInstall();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
@@ -465,6 +467,7 @@ function Account() {
         </Group>
       </form>
       <Group title="This device">
+        <Row icon={Download} title="Install Shopkeep" sub={app.text} end={app.install && <ActionButton label="Install" size="sm" action={app.install} />} />
         <Row icon={LogOut} title="Sign out" end={<Button label="Sign out" size="sm" onClick={signOut} />} />
       </Group>
     </>

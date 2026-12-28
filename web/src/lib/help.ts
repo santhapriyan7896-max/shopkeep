@@ -16,6 +16,7 @@ export const GUIDES: Guide[] = [
       { q: "What do I need before I start?", a: ["An Instagram Business or Creator account for your shop.", "Your products with prices, and stock per size if you sell sizes.", "Your UPI ID, or cash on delivery."] },
       { q: "How do I set up my shop?", isSteps: true, a: ["Connect your Instagram.", "Add your products, one by one or from a sheet.", "Answer a few questions about delivery and returns.", "Add how customers pay you.", "Try the test chat, then turn the assistant on."], link: { label: "Open shop setup", href: "#setup" } },
       { q: "Can I try it before customers see it?", a: ["Yes. The test chat uses the same assistant, products and settings, and nothing goes to Instagram.", "Orders you place there are real orders in your dashboard and use up stock. Cancel them afterwards to put the stock back."], link: { label: "Open test chat", href: "#test" } },
+      { q: "Can I install Shopkeep like an app?", a: ["Yes, on your phone or computer. It gets its own icon and opens in its own window. It still needs the internet.", "On Android or a computer, open Account in Settings and choose Install. If there's no button, use Install app or Add to Home screen in your browser's menu.", "On an iPhone or iPad, tap Share in your browser, then Add to Home Screen."], link: { label: "Open account settings", href: "#settings/account" } },
     ],
   },
   {

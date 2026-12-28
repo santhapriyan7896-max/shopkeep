@@ -26,7 +26,7 @@ Skip: shops with a full website checkout and no "DM" posts, and accounts with no
 ## 2. First touch: Instagram DM
 
 > Hi! I saw your posts say "DM for price". We built Shopkeep, an assistant that replies to those DMs in seconds, even at 1 AM, and takes UPI payments inside Instagram. Here's a 2-minute video of it: [video link]
-> We're taking 10 founding shops at ₹1,499/month with a free 14-day trial. Want me to show it with your own products?
+> We're taking 10 founding shops at ₹999/month with a free 14-day trial. Want me to show it with your own products?
 
 If no reply in 2 days, one follow-up:
 
@@ -60,7 +60,7 @@ Let them talk. Their answer is your pitch.
 > Shopkeep replies to every DM in seconds with your prices, sizes and stock, takes the order, checks the address, and sends a UPI link inside Instagram. The money goes straight to your account, no commission. Anything tricky, like complaints or bulk orders, comes to you. In the morning you see everything in one app.
 
 **Offer**
-> We're taking 10 founding shops. ₹1,499 a month, locked for a year, and the first 14 days are free. We set it up with you.
+> We're taking 10 founding shops. ₹999 a month, locked for a year, and the first 14 days are free. We set it up with you.
 
 **Close: ask for the demo, not the sale**
 > Can I show you in 15 minutes with your own products? Tomorrow at [time], or is [time] better?
@@ -81,7 +81,7 @@ Book it, send a calendar or WhatsApp reminder, update the tracker.
 > Yes. It connects through Meta's official login, the same way other Instagram business tools do. We never ask for your password, and you can disconnect it anytime.
 
 **"It's too expensive."**
-> At ₹1,499 it pays for itself if it saves one or two orders a month that would have gone to another page. And the first 14 days are free, so you'll see the numbers before you pay.
+> At ₹999 it pays for itself if it saves one or two orders a month that would have gone to another page. And the first 14 days are free, so you'll see the numbers before you pay.
 
 **"What if it gives a wrong answer?"**
 > It only uses the prices and products you give it. If it doesn't know, it says so and flags the chat for you.
@@ -121,13 +121,13 @@ Book it, send a calendar or WhatsApp reminder, update the tracker.
 
 ## Sending a subscription (Razorpay)
 
-Plans already set up in Razorpay → Subscriptions → Plans:
+Create these in Razorpay → Subscriptions → Plans before sending a subscription at the new prices:
 
 | Plan | Amount | Razorpay plan ID |
 |---|---|---|
-| Shopkeep Founding | ₹1,499 / month | `plan_UBdZh1aKIlploo` |
-| Shopkeep Starter | ₹1,999 / month | `plan_UBda9E2SOpz1A9` |
-| Shopkeep Growth | ₹3,999 / month | `plan_UBdaYgSn2fSkYh` |
+| Shopkeep Founding | ₹999 / month | create it, then paste the ID here |
+| Shopkeep Starter | ₹1,499 / month | create it, then paste the ID here |
+| Shopkeep Growth | ₹2,999 / month | create it, then paste the ID here |
 
 1. Razorpay dashboard → Subscriptions → **Create subscription**.
 2. Pick the shop's plan. Founding: set it to run 12 months (the price lock).
@@ -137,6 +137,8 @@ Plans already set up in Razorpay → Subscriptions → Plans:
 6. They approve the UPI AutoPay mandate once; Razorpay charges every month after that.
 7. In the admin panel, open the shop and paste the subscription ID (sub_…). Payments then mark the shop as paid by themselves (needs the one-time webhook under **Payments**).
 8. If a charge fails, the shop shows up under **Today**. Unpaid on day 3 after the due date, its assistant stops replying until they pay.
+
+Old plans, don't use for new shops: Founding ₹1,499 `plan_UBdZh1aKIlploo`, Starter ₹1,999 `plan_UBda9E2SOpz1A9`, Growth ₹3,999 `plan_UBdaYgSn2fSkYh`.
 
 Plans can't be edited in Razorpay. To change a price, create a new plan; existing subscriptions keep theirs.
 

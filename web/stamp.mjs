@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const OTHERS = ["index.html", "vite.config.ts", "tsconfig.json", "../app/sheet.js", "../package-lock.json"];
 
 export function sourceStamp() {
-  const src = fs.readdirSync(path.join(here, "src"), { recursive: true }).map((f) => "src/" + String(f).replaceAll("\\", "/"));
+  const src = ["src", "public"].flatMap((dir) => fs.readdirSync(path.join(here, dir), { recursive: true }).map((f) => `${dir}/${String(f).replaceAll("\\", "/")}`));
   const files = [...src, ...OTHERS].filter((f) => !f.endsWith(".DS_Store") && fs.statSync(path.join(here, f)).isFile()).sort();
   const hash = createHash("sha256");
   for (const f of files) hash.update(f + "\n" + fs.readFileSync(path.join(here, f), "utf8").replaceAll("\r\n", "\n"));

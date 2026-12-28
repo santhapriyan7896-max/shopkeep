@@ -17,3 +17,16 @@ test("the website and the owner app have the same colours and font", () => {
   const css = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
   assert.equal(css("../assets/shopkeep-theme.css"), css("../web/src/theme/shopkeep.css"), "Run: cp web/src/theme/shopkeep.css assets/shopkeep-theme.css");
 });
+
+test("the built owner app can be installed", () => {
+  const dist = new URL("../web/dist/", import.meta.url);
+  const html = fs.readFileSync(new URL("index.html", dist), "utf8");
+  assert.match(html, /<link rel="manifest" href="\/app\/manifest\.webmanifest"/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/app\/apple-touch-icon\.png"/);
+  const manifest = JSON.parse(fs.readFileSync(new URL("manifest.webmanifest", dist), "utf8"));
+  assert.deepEqual([manifest.start_url, manifest.scope, manifest.display], ["/app/", "/app/", "standalone"]);
+  for (const { src, sizes } of [...manifest.icons, { src: "apple-touch-icon.png", sizes: "180x180" }]) {
+    const png = fs.readFileSync(new URL(src, dist));
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+  }
+});

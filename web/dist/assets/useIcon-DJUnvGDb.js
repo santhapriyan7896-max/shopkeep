@@ -1,1 +1,0 @@
-import{Ao as e,da as t,fa as n}from"./index-CgW9-SUe.js";function r(n){let r=e();return t(n,r)}function i(t,r,i){let a=e();return n(t,r,i,a)}export{r as n,i as t};

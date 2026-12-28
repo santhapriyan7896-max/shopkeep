@@ -5,9 +5,9 @@
 export const GRACE_DAYS = 3;
 export const TRIAL_DAYS = 14;
 export const PLANS = {
-  founding: { label: "Founding", limit: 1000, price: 1499 },
-  starter: { label: "Starter", limit: 1000, price: 1999 },
-  growth: { label: "Growth", limit: 3000, price: 3999 },
+  founding: { label: "Founding", limit: 1000, price: 999 },
+  starter: { label: "Starter", limit: 1000, price: 1499 },
+  growth: { label: "Growth", limit: 3000, price: 2999 },
 };
 
 export const indiaDate = (ms = Date.now()) => new Date(ms + 5.5 * 3600_000).toISOString().slice(0, 10);

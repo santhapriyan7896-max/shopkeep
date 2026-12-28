@@ -60,5 +60,5 @@ Every push runs the tests automatically (`.github/workflows/ci.yml`).
 
 - [ ] Real prices and stock in `catalog.js` (the current ones are samples)
 - [ ] Your contact on the website: `index.html` → "Book a demo" link (now `hello@example.com`)
-- [x] Pricing on the website (`index.html` → `#pricing`: Founding ₹1,499 for the first 10 shops, Starter ₹1,999, Growth ₹3,999)
+- [x] Pricing on the website (`index.html` → `#pricing`: Founding ₹999 for the first 10 shops, Starter ₹1,499, Growth ₹2,999)
 - [ ] Check the name "Shopkeep" is free to use (domain + trademark) before you launch publicly

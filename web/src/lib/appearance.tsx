@@ -1,5 +1,5 @@
 // Light, dark, or whatever the computer or phone is set to. Remembered on this device.
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Theme } from "@astryxdesign/core/theme";
 import { shopkeepTheme } from "../theme/shopkeep.js"; // built from theme/shopkeep.ts
@@ -20,11 +20,18 @@ const read = (): Mode => {
   }
 };
 
+// The page background (--color-background-body), for the phone's status bar and the installed app's title bar.
+const BAR = { light: "#f1f1f1", dark: "#1b1b1b" };
+
 const AppearanceContext = createContext<{ mode: Mode; setMode: (m: Mode) => void } | null>(null);
 export const useAppearance = () => useContext(AppearanceContext)!;
 
 export function Appearance({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState(read);
+  useEffect(() => {
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))
+      meta.content = BAR[mode !== "system" ? mode : meta.media.includes("dark") ? "dark" : "light"];
+  }, [mode]);
   const choose = (m: Mode) => {
     setMode(m);
     try {
