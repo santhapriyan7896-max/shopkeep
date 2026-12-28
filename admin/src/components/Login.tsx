@@ -49,7 +49,7 @@ export function Login({ message = "", onSignedIn }: { message?: string; onSigned
     <Center role="main" minHeight="100dvh" padding={4} style={behind}>
       <StreetBackdrop />
       <VStack gap={4} width="100%" maxWidth={400}>
-        <Text type="large" weight="bold" justify="center" display="block">shopkeep</Text>
+        <Text type="display-1" weight="bold" justify="center" display="block">shopkeep</Text>
         <Card padding={6} width="100%">
           <form onSubmit={submit}>
             <VStack gap={4}>
