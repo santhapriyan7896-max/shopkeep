@@ -373,9 +373,10 @@ test("payment method: never guessed; asked for unless the shop has only one", as
   assert.ok((await book({ payment: "COD", said: details + ", cash on delivery" })).order_number);
   assert.ok((await book({ payment: "UPI", said: details + ", gpay" })).order_number);
   assert.ok((await book({ payment: "NOT_CHOSEN", said: details, payments: { upi: true, cod: false } })).order_number, "only UPI offered: no need to ask");
-  assert.ok((await book({ payment: "NOT_CHOSEN", said: details, payments: { upi: false, cod: true } })).order_number, "only COD offered: no need to ask");
-  const last = await db.one("select payment from orders where shop_id = $1 order by created_at desc limit 1", [shop.id]);
-  assert.equal(last.payment, "COD");
+  const codOnly = await book({ payment: "NOT_CHOSEN", said: details, payments: { upi: false, cod: true } });
+  assert.ok(codOnly.order_number, "only COD offered: no need to ask");
+  // By number, not "the newest": orders saved in the same millisecond have no newest.
+  assert.equal((await db.one("select payment from orders where shop_id = $1 and number = $2", [shop.id, codOnly.order_number])).payment, "COD");
   // Answering "the first one" is fine once the assistant has asked.
   assert.ok(paymentDiscussed([{ role: "assistant", content: "UPI or COD?" }, { role: "user", content: "first one" }]));
   assert.ok(!paymentDiscussed([{ role: "user", content: "L size venum, code iruka?" }]));
