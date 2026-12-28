@@ -224,6 +224,9 @@ export function makeInstagram({ mode = "unified", appId, appSecret, configId, re
     return ids;
   }
 
+  // Instagram downloads the picture itself, so the address must be reachable from the internet.
+  const sendImage = (acct, recipientId, url) => send(acct, recipientId, { attachment: { type: "image", payload: { url } } });
+
   // A message with a tappable link button (e.g. "Pay ₹719"). If Meta refuses the button
   // format, the link goes out as plain text instead, so the customer can still pay.
   async function sendButton(acct, recipientId, text, title, url) {
@@ -241,7 +244,7 @@ ${title}: ${url}`);
     }
   }
 
-  return { mode, configured, authUrl, connect, attach, refresh, profile, sendText, sendButton };
+  return { mode, configured, authUrl, connect, attach, refresh, profile, sendText, sendButton, sendImage };
 }
 
 function splitText(text) {

@@ -13,7 +13,9 @@ import { runAgent, matchSharedPost } from "./agent.mjs";
 const HOLDING_TEXT = "Thanks for your message! Our team will get back to you soon 🙏";
 const WINDOW_MS = 24 * 3600 * 1000; // Instagram: replies only within 24 h of the customer's last message
 
-export function makeInbox({ db, ai, ig, rzp, crypto, bus, log = console, debounceOverrideMs }) {
+const PHOTOS_EACH = 3; // photos sent when a customer asks about one product; for several products, one of each
+
+export function makeInbox({ db, ai, ig, rzp, crypto, publicUrl = "", bus, log = console, debounceOverrideMs }) {
   const timers = new Map(); // conversation id → { timer, waiters }
   const locks = new Map(); // conversation id → promise chain
   let aiPausedUntil = 0;
@@ -63,6 +65,30 @@ export function makeInbox({ db, ai, ig, rzp, crypto, bus, log = console, debounc
       await repo.addAlert(db, shop.id, { kind: "system", title: "A reply couldn't be sent on Instagram", body: err.message.slice(0, 300), conversationId: conv.id });
       bus.emit(shop.id, "alert");
       return false;
+    }
+  }
+
+  // Sends product photos, one message each. Stored only once Instagram has taken them, so the
+  // assistant never believes a customer saw a photo that didn't arrive.
+  async function sendPhotos(shop, conv, products) {
+    const each = products.length > 1 ? 1 : PHOTOS_EACH;
+    try {
+      for (const p of products)
+        for (const id of p.photos.slice(0, each)) {
+          let externalId = null;
+          if (conv.channel === "instagram") {
+            const acct = await repo.getInstagram(db, shop.id);
+            if (!acct) throw new Error("Instagram is not connected");
+            externalId = await ig.sendImage({ token: crypto.decrypt(acct.access_token_enc), igUserId: acct.ig_user_id }, conv.external_id, publicUrl + repo.photoPath(id));
+          }
+          await repo.addMessage(db, { shopId: shop.id, conversationId: conv.id, direction: "out", sender: "bot", text: "", attachments: [{ type: "image", url: repo.photoPath(id), title: p.name, product_id: p.id }], externalId });
+          bus.emit(shop.id, "message");
+        }
+    } catch (err) {
+      log.error(`Photo not sent (${conv.id}): ${err.message}`);
+      await repo.setConversation(db, conv.id, { needs_human: true });
+      await repo.addAlert(db, shop.id, { kind: "system", title: "A product photo couldn't be sent on Instagram", body: err.message.slice(0, 300), conversationId: conv.id });
+      bus.emit(shop.id, "alert");
     }
   }
 
@@ -147,13 +173,14 @@ export function makeInbox({ db, ai, ig, rzp, crypto, bus, log = console, debounc
     const products = await repo.listProducts(db, shopId, { activeOnly: true });
     const history = await repo.recentMessages(db, convId, 40);
     const messages = toTurns(history, products);
+    const photosSent = new Set(history.filter((m) => m.direction === "out").flatMap((m) => m.attachments || []).map((a) => a.product_id).filter(Boolean));
     if (!messages.length || messages[messages.length - 1].role !== "user") return null;
 
     if (!ai || Date.now() < aiPausedUntil) return holdingReply(shop, conv, "The assistant is offline (no AI key, or over quota)");
     const pay = await repo.getPaymentAccount(db, shopId);
     let result;
     try {
-      result = await runAgent({ ai, db, shop, products, conversation: conv, messages, paymentLinks: !!pay });
+      result = await runAgent({ ai, db, shop, products, conversation: conv, messages, paymentLinks: !!pay, photosSent });
     } catch (err) {
       const quota = ai.isQuotaError && ai.isQuotaError(err);
       aiPausedUntil = Date.now() + (quota ? 15 : 1) * 60_000;
@@ -162,9 +189,12 @@ export function makeInbox({ db, ai, ig, rzp, crypto, bus, log = console, debounc
     }
     if (result.refused) return holdingReply(shop, conv, "The assistant couldn't answer this one");
 
+    // Photos first, so the assistant's question is the last thing the customer reads.
+    const pictured = result.events.filter((ev) => ev.type === "photos").map((ev) => ev.product);
+    if (pictured.length) await sendPhotos(shop, conv, pictured);
     for (const text of toBubbles(result.texts)) if (!(await tryDeliver(shop, conv, text))) break;
     for (const ev of result.events) if (ev.type === "order" && ev.order.payment === "UPI") await sendPayment(shop, conv, ev.order, pay);
-    if (result.events.length) bus.emit(shopId, "order");
+    if (result.events.some((ev) => ev.type !== "photos")) bus.emit(shopId, "order");
     return result;
   }
 
@@ -265,7 +295,7 @@ export function makeInbox({ db, ai, ig, rzp, crypto, bus, log = console, debounc
 export function toTurns(history, products) {
   const turns = [];
   for (const m of history) {
-    let text = m.text || "";
+    let text = m.text || ""; // photos we sent have none: runAgent tells the model about those
     if (m.sender === "customer") {
       const notes = (m.attachments || []).map((a) => {
         if (["share", "ig_post", "ig_reel", "reel", "story_mention"].includes(a.type)) {

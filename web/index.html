@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <style>
+      /* The base size everything scales from (rem). It grows smoothly with the screen and stops
+         growing on short, wide windows. In %, so a larger text setting in the browser still works. */
+      html {
+        font-size: clamp(115%, 80% + min(0.5vw, 0.85vh), 150%);
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+    </style>
+    <title>Shopkeep</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

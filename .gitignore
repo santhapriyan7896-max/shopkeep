@@ -22,3 +22,6 @@ desktop.ini
 
 # local database + secret (npm start without DATABASE_URL)
 .data/
+
+# React owner app build (npm run web:build)
+web/dist/

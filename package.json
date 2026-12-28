@@ -9,17 +9,31 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
-    "test": "node --test tests/bot.test.mjs tests/app.test.mjs tests/unified.test.mjs tests/accounts.test.mjs tests/sheet.test.mjs tests/postgres-driver.test.mjs tests/models.test.mjs",
+    "test": "node --test tests/bot.test.mjs tests/app.test.mjs tests/unified.test.mjs tests/accounts.test.mjs tests/sheet.test.mjs tests/postgres-driver.test.mjs tests/models.test.mjs tests/google.test.mjs",
     "transcript": "node tests/transcript.mjs",
-    "film": "node record-video.mjs && node make-audio.mjs"
+    "film": "node record-video.mjs && node make-audio.mjs",
+    "web": "vite --config web/vite.config.ts",
+    "web:build": "tsc -p web && vite build --config web/vite.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
+    "@astryxdesign/core": "^0.7.36",
+    "@astryxdesign/theme-neutral": "^0.7.36",
     "@electric-sql/pglite": "^0.5.15",
-    "postgres": "^4.1.0"
+    "@stylexjs/stylex": "^0.19.2",
+    "lucide-react": "^1.96.0",
+    "postgres": "^4.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.36",
     "@electric-sql/pglite-socket": "^0.2.18",
-    "puppeteer-core": "^25.16.0"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "puppeteer-core": "^25.16.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
   }
 }

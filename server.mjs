@@ -107,6 +107,8 @@ async function startProduct() {
         igVerifyToken: process.env.IG_VERIFY_TOKEN,
         igApiVersion: process.env.GRAPH_API_VERSION || process.env.IG_API_VERSION || "v27.0",
         signupCode: process.env.SIGNUP_CODE || "",
+        googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+        googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
         adminEmails: process.env.ADMIN_EMAILS || "",
       },
     });
@@ -403,7 +405,7 @@ async function lookupPincode(pin) {
 }
 
 // ── http ──────────────────────────────────────────────────────
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".mp4": "video/mp4" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".mp4": "video/mp4", ".woff2": "font/woff2" };
 
 function sendJson(res, code, body) {
   res.writeHead(code, { "Content-Type": "application/json" });
@@ -469,6 +471,10 @@ const CANONICAL = (() => {
 })();
 const isPage = (p) => !/^\/(api|webhooks|auth|healthz)(\/|$)/.test(p);
 
+// The React owner app, once built (`npm run web:build`). Without a build, /app/ is the older app in app/.
+const NEW_APP = path.join(here, "web", "dist");
+const hasNewApp = await fs.access(path.join(NEW_APP, "index.html")).then(() => true, () => false);
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
@@ -520,9 +526,11 @@ const server = http.createServer(async (req, res) => {
 
     // static files from this folder only (no dotfiles, server code or node_modules)
     const rel = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
-    const file = path.normalize(path.join(here, rel));
+    const isNewApp = hasNewApp && rel.startsWith("/app/");
+    const root = isNewApp ? NEW_APP : here;
+    const file = path.normalize(path.join(root, isNewApp ? rel.slice("/app".length) : rel));
     const ext = path.extname(file).toLowerCase();
-    if (!file.startsWith(here + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales)\//.test(rel) || !TYPES[ext]) {
+    if (!file.startsWith(root + path.sep) || rel.includes("/.") || rel.includes("node_modules") || /^\/(src|sql|tests|sales|web)\//.test(rel) || !TYPES[ext]) {
       res.writeHead(404);
       return res.end("Not found");
     }

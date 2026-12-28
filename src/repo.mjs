@@ -5,20 +5,22 @@ const J = (v) => JSON.stringify(v ?? null);
 
 // ── users & shops ─────────────────────────────────────────────
 export const findUserByEmail = (db, email) => db.one("select * from users where email = $1", [String(email).trim().toLowerCase()]);
+export const findUserByGoogle = (db, sub) => db.one("select * from users where google_sub = $1", [sub]);
+export const linkGoogle = (db, id, sub) => db.query("update users set google_sub = $2 where id = $1", [id, sub]);
 export const getUser = (db, id) => db.one("select id, email, name, created_at from users where id = $1", [id]);
 export const getUserAuth = (db, id) => db.one("select id, email, password_hash from users where id = $1", [id]);
 export const setPassword = (db, id, passwordHash) => db.query("update users set password_hash = $2 where id = $1", [id, passwordHash]);
 
 // With inviteHash, the invite is claimed in the same transaction: if it was already
 // used or has expired, nothing is created.
-export async function createAccount(db, { email, passwordHash, name, shopName, inviteHash }) {
+export async function createAccount(db, { email, passwordHash, name, shopName, inviteHash, googleSub = null }) {
   return db.tx(async (t) => {
     let invite = null;
     if (inviteHash) {
       invite = await t.one("update invites set used_at = now() where token_hash = $1 and used_at is null and expires_at > now() returning *", [inviteHash]);
       if (!invite) throw Object.assign(new Error("This invite link has already been used or has expired. Ask Shopkeep for a new one."), { status: 410 });
     }
-    const user = await t.one("insert into users (email, password_hash, name) values ($1, $2, $3) returning id, email, name", [String(email).trim().toLowerCase(), passwordHash, name || ""]);
+    const user = await t.one("insert into users (email, password_hash, name, google_sub) values ($1, $2, $3, $4) returning id, email, name", [String(email).trim().toLowerCase(), passwordHash, name || "", googleSub]);
     const prefix = (shopName.replace(/[^a-z0-9]/gi, "").slice(0, 4) || "SK").toUpperCase();
     const shop = await t.one("insert into shops (name, order_prefix, settings) values ($1, $2, $3::text::jsonb) returning *", [shopName, prefix, J(defaultSettings())]);
     await t.query("insert into shop_members (shop_id, user_id, role) values ($1, $2, 'owner')", [shop.id, user.id]);
@@ -60,7 +62,7 @@ export const shopForUser = (db, userId) =>
 // hash (to check the session is still valid) and their first shop.
 export async function sessionFor(db, userId) {
   const row = await db.one(
-    `select u.id as u_id, u.email as u_email, u.name as u_name, u.created_at as u_created_at, u.password_hash as u_password_hash, s.*, m.role
+    `select u.id as u_id, u.email as u_email, u.name as u_name, u.created_at as u_created_at, u.password_hash as u_password_hash, u.google_sub as u_google_sub, s.*, m.role
        from users u
        left join lateral (select sm.shop_id, sm.role from shop_members sm join shops s2 on s2.id = sm.shop_id where sm.user_id = u.id order by s2.created_at limit 1) m on true
        left join shops s on s.id = m.shop_id
@@ -68,8 +70,8 @@ export async function sessionFor(db, userId) {
     [userId],
   );
   if (!row) return null;
-  const { u_id, u_email, u_name, u_created_at, u_password_hash, ...shop } = row;
-  return { user: { id: u_id, email: u_email, name: u_name, created_at: u_created_at }, passwordHash: u_password_hash, shop: shop.id ? shop : null };
+  const { u_id, u_email, u_name, u_created_at, u_password_hash, u_google_sub, ...shop } = row;
+  return { user: { id: u_id, email: u_email, name: u_name, created_at: u_created_at, google: !!u_google_sub }, passwordHash: u_password_hash, shop: shop.id ? shop : null };
 }
 export const getShop = (db, id) => db.one("select * from shops where id = $1", [id]);
 
@@ -81,6 +83,17 @@ export async function updateShop(db, id, { name, settings, botEnabled, orderPref
     [id, name ?? null, settings ? J(settings) : null, botEnabled ?? null, orderPrefix ?? null],
   );
 }
+
+// ── logo ──────────────────────────────────────────────────────
+export const getLogo = (db, shopId) => db.one("select mime, data, updated_at from shop_logos where shop_id = $1", [shopId]);
+export const getLogoDate = async (db, shopId) => (await db.one("select updated_at from shop_logos where shop_id = $1", [shopId]))?.updated_at ?? null;
+export const saveLogo = (db, shopId, { mime, data }) =>
+  db.query(
+    `insert into shop_logos (shop_id, mime, data) values ($1, $2, $3)
+     on conflict (shop_id) do update set mime = excluded.mime, data = excluded.data, updated_at = now()`,
+    [shopId, mime, data],
+  );
+export const deleteLogo = (db, shopId) => db.query("delete from shop_logos where shop_id = $1", [shopId]);
 
 // ── connected accounts ────────────────────────────────────────
 export const getInstagram = (db, shopId) => db.one("select * from instagram_accounts where shop_id = $1", [shopId]);
@@ -118,8 +131,13 @@ export const savePaymentAccount = (db, shopId, { keyId, keySecretEnc, webhookSec
 export const deletePaymentAccount = (db, shopId) => db.query("delete from payment_accounts where shop_id = $1", [shopId]);
 
 // ── products ──────────────────────────────────────────────────
+// Each product comes with `photos`: the ids of its pictures, oldest first.
 export const listProducts = (db, shopId, { activeOnly = false } = {}) =>
-  db.query(`select * from products where shop_id = $1 ${activeOnly ? "and active" : ""} order by sort, created_at`, [shopId]);
+  db.query(
+    `select p.*, coalesce((select jsonb_agg(f.id order by f.created_at) from product_photos f where f.product_id = p.id), '[]'::jsonb) as photos
+     from products p where p.shop_id = $1 ${activeOnly ? "and p.active" : ""} order by p.sort, p.created_at`,
+    [shopId],
+  );
 export const getProduct = (db, shopId, id) => db.one("select * from products where shop_id = $1 and id = $2", [shopId, id]);
 
 export function cleanProduct(p) {
@@ -162,6 +180,22 @@ export async function saveProduct(db, shopId, id, input) {
   );
 }
 export const deleteProduct = (db, shopId, id) => db.query("delete from products where shop_id = $1 and id = $2", [shopId, id]);
+
+// ── product photos ────────────────────────────────────────────
+export const MAX_PHOTOS = 5; // per product
+export const photoPath = (id) => `/api/v1/photos/${id}`;
+export const getPhoto = (db, id) => db.one("select mime, data from product_photos where id = $1", [id]);
+// Returns the new photo, or null if the product already has MAX_PHOTOS. The row lock keeps
+// two uploads at once from going over the limit.
+export const addPhoto = (db, shopId, productId, { mime, data }) =>
+  db.tx(async (t) => {
+    if (!(await t.one("select id from products where shop_id = $1 and id = $2 for update", [shopId, productId]))) throw Object.assign(new Error("Product not found"), { status: 404 });
+    const { n } = await t.one("select count(*)::int as n from product_photos where product_id = $1", [productId]);
+    if (n >= MAX_PHOTOS) return null;
+    return t.one("insert into product_photos (shop_id, product_id, mime, data) values ($1, $2, $3, $4) returning id", [shopId, productId, mime, data]);
+  });
+export const deletePhoto = (db, shopId, productId, id) =>
+  db.query("delete from product_photos where shop_id = $1 and product_id = $2 and id = $3", [shopId, productId, id]);
 
 // Changes stock for one size by delta (negative = sold). Never below zero.
 export async function adjustStock(t, shopId, productId, size, delta) {

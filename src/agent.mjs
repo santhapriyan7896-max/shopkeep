@@ -23,7 +23,21 @@ export function sortSizes(sizes) {
   }));
 }
 
+const MAX_PICTURED = 4; // products whose photos can go out with one reply
+
 export const TOOLS = [
+  {
+    name: "send_photos",
+    description:
+      "Send the customer the shop's photos of a product, for products with hasPhotos in the catalog. Call it once per product (up to 4). The photos arrive just before your text reply.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { product_id: { type: "string", description: "The product's id from the catalog" } },
+      required: ["product_id"],
+      additionalProperties: false,
+    },
+  },
   {
     name: "save_order",
     description:
@@ -98,6 +112,7 @@ export function buildSystem(shop, products, { paymentLinks = false } = {}) {
     prices: p.prices,
     stockBySize: Object.keys(p.sizes || {}).length ? sortSizes(p.sizes) : undefined,
     personalizationPrice: p.personalization_price ?? undefined,
+    hasPhotos: (p.photos || []).length > 0 || undefined,
   }));
   const line = (label, v) => (v ? `- ${label}: ${v}\n` : "");
   const upiStep = paymentLinks
@@ -122,6 +137,12 @@ Facts
 - Customers often share one of the shop's posts and ask "Price?". The shared product is given in square brackets at the start of their message. If a shared post isn't recognised, ask which product they mean.
 - Messages starting with "(Reply from the shop team)" were written by a person from the shop; stay consistent with them.
 
+Photos
+- When a customer asks about a product (price, sizes, details, "do you have…", "show me") and it has hasPhotos, call send_photos for it in the same turn, then write your reply as usual. Don't ask first whether they want photos.
+- If several products fit, send photos of the closest ones only, up to 4.
+- Don't send a product's photos again if they were already sent in this chat, unless the customer asks to see them again. No photos while taking order details, for order status or for complaints.
+- If they ask for a photo of a product without hasPhotos, say you'll check with the team and call handoff_to_human. Never say you sent a photo unless send_photos succeeded, and never write a photo link.
+
 Shop info
 ${line("Address", s.address)}${line("Phone", s.phone)}${line("Delivery time", s.delivery_time)}${line("Delivery fee", s.delivery_fee ? `₹${s.delivery_fee}${s.free_delivery_above ? `, free above ₹${s.free_delivery_above}` : ""}` : "free")}${line("Payment methods", methods.join(", "))}${s.payments.cod ? line("COD fee", s.cod_fee ? `₹${s.cod_fee}` : "none") : ""}${line("Returns / exchange", s.returns_policy)}${line("Current offers", s.offers)}${s.faq ? `- More answers from the shop:\n${s.faq}\n` : ""}
 Taking an order
@@ -139,14 +160,25 @@ ${JSON.stringify(catalog)}`;
 }
 
 // Runs one assistant turn. Returns { texts, events, refused }.
-// events: { type: "order", order } | { type: "lead", lead } | { type: "handoff", summary }
-export async function runAgent({ ai, db, shop, products, conversation, messages, paymentLinks }) {
+// events: { type: "photos", product } | { type: "order", order } | { type: "lead", lead } | { type: "handoff", summary }
+export async function runAgent({ ai, db, shop, products, conversation, messages, paymentLinks, photosSent = new Set() }) {
   const events = [];
   const s = { ...repo.defaultSettings(), ...shop.settings };
   const byCode = new Map(products.map((p) => [code(p), p]));
 
   async function runTool(name, input) {
     try {
+      if (name === "send_photos") {
+        const p = byCode.get(String(input.product_id).slice(0, 8));
+        if (!p) return { error: "Unknown product_id. Use an id from the catalog." };
+        if (!(p.photos || []).length) return { error: "This product has no photos. Don't say you sent one." };
+        const chosen = events.filter((e) => e.type === "photos");
+        if (!chosen.some((e) => e.product.id === p.id)) {
+          if (chosen.length >= MAX_PICTURED) return { error: `Photos of ${MAX_PICTURED} products are already going out with this reply. That's enough.` };
+          events.push({ type: "photos", product: p });
+        }
+        return { sending: true, product: p.name, note: "The photos go out just before your text. Now write your reply." };
+      }
       if (name === "save_order") return await saveOrder(input);
       if (name === "find_orders") {
         const rows = await repo.ordersForConversation(db, shop.id, conversation.id);
@@ -270,7 +302,9 @@ export async function runAgent({ ai, db, shop, products, conversation, messages,
     (o) => `- ${o.number}: ${o.product_name}${o.version ? ` (${o.version})` : ""}${o.size ? `, size ${o.size}` : ""} × ${o.quantity}, ₹${o.total}, ${o.payment}, status ${o.status}`,
   );
   const ordersNote = existing.length ? "\n\nOrders already booked in this chat (most recent first). Don't book these again:\n" + orderLines.join("\n") : "";
-  const res = await ai.run({ system: buildSystem(shop, products, { paymentLinks }) + ordersNote, messages, tools: TOOLS, runTool });
+  const seen = products.filter((p) => photosSent.has(p.id));
+  const photosNote = seen.length ? "\n\nPhotos already sent in this chat (send again only if the customer asks to see them again):\n" + seen.map((p) => `- ${p.name} (${code(p)})`).join("\n") : "";
+  const res = await ai.run({ system: buildSystem(shop, products, { paymentLinks }) + ordersNote + photosNote, messages, tools: TOOLS, runTool });
   return { ...res, events };
 }
 

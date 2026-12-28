@@ -7,6 +7,7 @@
 // Routes
 //   /api/v1/...                    owner app API (login cookie)
 //   /auth/instagram/callback       Instagram OAuth return
+//   /auth/google/start, /callback  "Continue with Google"
 //   /webhooks/instagram            Meta webhook (GET verify, POST events)
 //   /webhooks/razorpay/<shopId>    Razorpay webhook (per shop, own secret)
 
@@ -18,6 +19,7 @@ import { makeRazorpay } from "./razorpay.mjs";
 import { makeInbox } from "./inbox.mjs";
 import * as repo from "./repo.mjs";
 import { aiMeter } from "./ai-meter.mjs";
+import { makeGoogle, hasPassword, noPassword } from "./google.mjs";
 
 const COOKIE = "sk_session";
 const SESSION_DAYS = 30;
@@ -30,7 +32,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   const bus = new EventEmitter();
   bus.setMaxListeners(0);
   const emit = (shopId, kind) => bus.emit(`shop:${shopId}`, kind);
-  const inbox = makeInbox({ db, ai, ig, rzp, crypto, bus: { emit }, log, debounceOverrideMs });
+  const inbox = makeInbox({ db, ai, ig, rzp, crypto, publicUrl, bus: { emit }, log, debounceOverrideMs });
+  const google = makeGoogle({ db, config, crypto, publicUrl, fetchImpl, log });
 
   // ── helpers ─────────────────────────────────────────────────
   const send = (res, code, body, headers = {}) => {
@@ -93,7 +96,7 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     if (!data || !data.uid) return null;
     const s = await repo.sessionFor(db, data.uid);
     if (!s || (data.pv && passwordStamp(s.passwordHash) !== data.pv)) return null;
-    return s.shop ? { user: s.user, shop: s.shop } : null;
+    return s.shop ? { user: { ...s.user, has_password: hasPassword(s.passwordHash) }, shop: s.shop } : null;
   }
 
   // A webhook secret made for each shop, so owners copy it into Razorpay instead of inventing one.
@@ -103,12 +106,14 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   const webhookSecretFor = (shopId) => "sk_" + createHmac("sha256", String(config.appSecret)).update(`razorpay-webhook:${shopId}`).digest("base64url").slice(0, 24);
 
   async function shopView(shop) {
-    const [acct, pay] = await Promise.all([repo.getInstagram(db, shop.id), repo.getPaymentAccount(db, shop.id)]);
+    const [acct, pay, logoDate] = await Promise.all([repo.getInstagram(db, shop.id), repo.getPaymentAccount(db, shop.id), repo.getLogoDate(db, shop.id)]);
     return {
       id: shop.id,
       name: shop.name,
       order_prefix: shop.order_prefix,
       bot_enabled: shop.bot_enabled,
+      // a new address for every shop and upload, so browsers can keep the picture
+      logo_url: logoDate ? `/api/v1/shop/logo?v=${shop.id.slice(0, 8)}-${new Date(logoDate).getTime()}` : null,
       settings: { ...repo.defaultSettings(), ...shop.settings },
       instagram: acct
         ? { connected: true, username: acct.username, account_id: acct.ig_user_id, expires_at: acct.token_expires_at }
@@ -220,6 +225,19 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     }
   }
 
+  // Who may open an account, and with what, is the same with a password or with Google.
+  async function openAccount(b, { email, passwordHash, name, googleSub }) {
+    // An invite link replaces the shared invite code.
+    const inviteHash = b.invite ? tokenHash(String(b.invite)) : null;
+    if (!inviteHash && config.signupCode && b.signup_code !== config.signupCode) throw fail(403, "Invite code is wrong");
+    const shopName = String(b.shop_name || "").trim().slice(0, 80);
+    if (!shopName) throw fail(400, "Enter your shop's name");
+    if (await repo.findUserByEmail(db, email)) throw fail(409, "An account with this email already exists");
+    const { user, invite } = await repo.createAccount(db, { email, passwordHash, name, shopName, inviteHash, googleSub });
+    if (invite) log.log(`Invite used: ${shopName}${invite.plan ? ` (${invite.plan})` : ""}`);
+    return user;
+  }
+
   // ── owner API ───────────────────────────────────────────────
   async function api(req, res, url) {
     const path = url.pathname.slice("/api/v1".length);
@@ -232,18 +250,11 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     if (path === "/auth/signup" && method === "POST") {
       if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
       const b = await jsonBody(req);
-      // An invite link replaces the shared invite code.
-      const inviteHash = b.invite ? tokenHash(String(b.invite)) : null;
-      if (!inviteHash && config.signupCode && b.signup_code !== config.signupCode) throw fail(403, "Invite code is wrong");
       const email = String(b.email || "").trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw fail(400, "Enter a valid email");
       if (String(b.password || "").length < 8) throw fail(400, "Password needs at least 8 characters");
-      const shopName = String(b.shop_name || "").trim().slice(0, 80);
-      if (!shopName) throw fail(400, "Enter your shop's name");
-      if (await repo.findUserByEmail(db, email)) throw fail(409, "An account with this email already exists");
       const passwordHash = await hashPassword(b.password);
-      const { user, invite } = await repo.createAccount(db, { email, passwordHash, name: String(b.name || "").slice(0, 80), shopName, inviteHash });
-      if (invite) log.log(`Invite used: ${shopName}${invite.plan ? ` (${invite.plan})` : ""}`);
+      const user = await openAccount(b, { email, passwordHash, name: String(b.name || "").slice(0, 80) });
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, passwordHash) });
     }
     if (path === "/auth/login" && method === "POST") {
@@ -252,6 +263,30 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       const user = await repo.findUserByEmail(db, b.email || "");
       if (!user || !(await checkPassword(b.password || "", user.password_hash))) throw fail(401, "Email or password is wrong");
       return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(user, user.password_hash) });
+    }
+    // The last step of "Continue with Google", when there is one (see google.mjs).
+    if (path === "/auth/google/pending" && method === "GET") {
+      const g = google.pending(req);
+      if (!g) throw fail(410, "That took too long. Click Continue with Google again.");
+      const inv = g.invite ? await repo.findInvite(db, tokenHash(g.invite)) : null;
+      return send(res, 200, { step: g.step, email: g.email, name: g.name, shop_name: inv ? inv.shop_name : "", code_required: g.step === "signup" && !g.invite && !!config.signupCode });
+    }
+    if ((path === "/auth/google/link" || path === "/auth/google/signup") && method === "POST") {
+      if (limited(req, "auth", 10)) throw fail(429, "Too many attempts, wait a minute");
+      const b = await jsonBody(req);
+      const g = google.pending(req);
+      if (!g || path !== `/auth/google/${g.step}`) throw fail(410, "That took too long. Click Continue with Google again.");
+      let user, stamp;
+      if (g.step === "link") {
+        user = await repo.findUserByEmail(db, g.email);
+        if (!user || !(await checkPassword(b.password || "", user.password_hash))) throw fail(400, "That password is wrong");
+        await repo.linkGoogle(db, user.id, g.sub);
+        stamp = user.password_hash;
+      } else {
+        stamp = noPassword();
+        user = await openAccount({ shop_name: b.shop_name, signup_code: b.signup_code, invite: g.invite }, { email: g.email, passwordHash: stamp, name: g.name, googleSub: g.sub });
+      }
+      return send(res, 200, { ok: true }, { "Set-Cookie": [google.clear(req), sessionCookie(user, stamp)] });
     }
     // Reset link made by an admin (Settings → Admin) and sent to the owner.
     if (path === "/auth/reset" && method === "POST") {
@@ -295,7 +330,15 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
     }
     if (path === "/auth/logout" && method === "POST") return send(res, 200, { ok: true }, { "Set-Cookie": cookieHeader("", 0) });
     if (path === "/config" && method === "GET")
-      return send(res, 200, { signup_code_required: !!config.signupCode, instagram_available: ig.configured, ai: ai ? { provider: ai.provider, model: ai.model } : null });
+      return send(res, 200, { signup_code_required: !!config.signupCode, google: google.configured, instagram_available: ig.configured, ai: ai ? { provider: ai.provider, model: ai.model } : null });
+
+    // Product photos are public: Instagram fetches them from here to show them in the chat.
+    if ((m0 = path.match(/^\/photos\/([0-9a-f-]{36})$/)) && method === "GET") {
+      const photo = await repo.getPhoto(db, m0[1]);
+      if (!photo) throw fail(404, "No such photo");
+      res.writeHead(200, { "Content-Type": photo.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+      return res.end(Buffer.from(photo.data, "base64"));
+    }
 
     const s = await session(req);
     if (!s) throw fail(401, "Please sign in");
@@ -307,7 +350,8 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       if (limited(req, "password", 10)) throw fail(429, "Too many attempts, wait a minute");
       const b = await jsonBody(req);
       const auth = await repo.getUserAuth(db, user.id);
-      if (!(await checkPassword(b.current_password || "", auth.password_hash))) throw fail(400, "Your current password is wrong");
+      // Someone who only uses Google has no current password to give.
+      if (hasPassword(auth.password_hash) && !(await checkPassword(b.current_password || "", auth.password_hash))) throw fail(400, "Your current password is wrong");
       if (String(b.new_password || "").length < 8) throw fail(400, "New password needs at least 8 characters");
       const passwordHash = await hashPassword(b.new_password);
       await repo.setPassword(db, user.id, passwordHash);
@@ -414,6 +458,26 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
       return send(res, 200, { shop: await shopView(updated) });
     }
 
+    if (path === "/shop/logo" && method === "GET") {
+      const logo = await repo.getLogo(db, sid);
+      if (!logo) throw fail(404, "No logo yet");
+      res.writeHead(200, { "Content-Type": logo.mime, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+      return res.end(Buffer.from(logo.data, "base64"));
+    }
+    if (path === "/shop/logo" && method === "PUT") {
+      const picture = Buffer.from(String((await jsonBody(req, 1_500_000)).data || ""), "base64");
+      const mime = imageType(picture);
+      if (!mime) throw fail(400, "Use a PNG, JPG or WebP picture for your logo");
+      await repo.saveLogo(db, sid, { mime, data: picture.toString("base64") });
+      emit(sid, "settings");
+      return send(res, 200, { shop: await shopView(shop) });
+    }
+    if (path === "/shop/logo" && method === "DELETE") {
+      await repo.deleteLogo(db, sid);
+      emit(sid, "settings");
+      return send(res, 200, { shop: await shopView(shop) });
+    }
+
     if (path === "/stats" && method === "GET") {
       const [st, usage] = await Promise.all([repo.stats(db, sid), repo.usage(db, shop)]);
       return send(res, 200, { ...st, usage });
@@ -450,6 +514,19 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
         await repo.deleteProduct(db, sid, m[1]);
         return send(res, 200, { ok: true });
       }
+    }
+
+    if ((m = path.match(/^\/products\/([0-9a-f-]{36})\/photos$/)) && method === "POST") {
+      const picture = Buffer.from(String((await jsonBody(req, 3_000_000)).data || ""), "base64");
+      const mime = imageType(picture);
+      if (mime !== "image/png" && mime !== "image/jpeg") throw fail(400, "Use a PNG or JPG picture");
+      const photo = await repo.addPhoto(db, sid, m[1], { mime, data: picture.toString("base64") });
+      if (!photo) throw fail(400, `A product can have up to ${repo.MAX_PHOTOS} photos`);
+      return send(res, 200, { photo: photo.id });
+    }
+    if ((m = path.match(/^\/products\/([0-9a-f-]{36})\/photos\/([0-9a-f-]{36})$/)) && method === "DELETE") {
+      await repo.deletePhoto(db, sid, m[1], m[2]);
+      return send(res, 200, { ok: true });
     }
 
     // conversations
@@ -593,12 +670,18 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
   // ── entry point ─────────────────────────────────────────────
   async function handle(req, res, url) {
     const p = url.pathname;
-    const ours = p.startsWith("/api/v1/") || p === "/webhooks/instagram" || p.startsWith("/webhooks/razorpay/") || p === "/auth/instagram/callback";
+    const ours = p.startsWith("/api/v1/") || p === "/webhooks/instagram" || p.startsWith("/webhooks/razorpay/") || p === "/auth/instagram/callback" || /^\/auth\/google\/(start|callback)$/.test(p);
     if (!ours) return false;
     try {
       if (p === "/webhooks/instagram") await instagramWebhook(req, res, url);
       else if (p.startsWith("/webhooks/razorpay/") && req.method === "POST") await razorpayWebhook(req, res, p.split("/")[3]);
       else if (p === "/auth/instagram/callback") await instagramCallback(req, res, url);
+      else if (p.startsWith("/auth/google/")) {
+        if (!google.configured || req.method !== "GET") throw fail(404, "Not found");
+        if (limited(req, "google", 30)) throw fail(429, "Too many attempts, wait a minute");
+        if (p === "/auth/google/start") google.start(req, res, url);
+        else await google.callback(req, res, url, (user) => sessionCookie(user, user.password_hash));
+      }
       else if (p.startsWith("/api/v1/")) await api(req, res, url);
       else throw fail(404, "Not found");
     } catch (err) {
@@ -666,6 +749,14 @@ export function createApp({ db, ai, config, fetchImpl = fetch, log = console, de
 }
 
 // Only known settings, with sane types, are stored.
+// What a picture really is, from its first bytes. No SVG: it can carry scripts.
+function imageType(b) {
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
 function sanitizeSettings(s) {
   const str = (v, n = 500) => String(v ?? "").slice(0, n);
   const num = (v) => Math.max(0, Math.round(Number(v) || 0));

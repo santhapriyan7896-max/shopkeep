@@ -76,6 +76,11 @@ const fakeAi = {
       await runTool("handoff_to_human", { priority: "urgent", summary: "Wants a refund" });
       return { texts: ["Sorry about that. The team will reply during team hours."] };
     }
+    if (/show me/.test(last)) {
+      const withPhotos = [...system.matchAll(/"id":"([0-9a-f]{8})"[^{}]*(?:\{[^{}]*\}[^{}]*)*?"hasPhotos":true/g)].map((x) => x[1]);
+      const out = await runTool("send_photos", { product_id: withPhotos[0] || productId });
+      return { texts: [out.error ? "No photo yet" : /Photos already sent in this chat/.test(system) ? "Here it is again" : "Here it is"] };
+    }
     if (/refuse/.test(last)) return { texts: [], refused: true };
     return { texts: [`Hi! We have ${productId ? "jerseys" : "nothing yet"}.\n\nWhich size do you need?`] };
   },
@@ -410,4 +415,85 @@ test("Razorpay without a webhook secret uses the one Shopkeep made for the shop"
   const sign = (secret) => crypto.createHmac("sha256", secret).update(raw).digest("hex");
   assert.equal((await fetch(base + hook, { method: "POST", headers: { "X-Razorpay-Signature": sign("hook-secret") }, body: raw })).status, 400, "the old secret no longer works");
   assert.equal((await fetch(base + hook, { method: "POST", headers: { "X-Razorpay-Signature": sign(me.urls.razorpay_webhook_secret) }, body: raw })).status, 200);
+});
+
+test("shop logo: upload, show, replace, remove, and only for the shop's own people", async () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("pixels")]);
+  assert.equal((await owner.get("/api/v1/me")).data.shop.logo_url, null);
+  assert.equal((await owner.get("/api/v1/shop/logo")).status, 404);
+  assert.equal((await owner.put("/api/v1/shop/logo", { data: Buffer.from("<svg onload=alert(1)>").toString("base64") })).status, 400);
+  assert.equal((await owner.put("/api/v1/shop/logo", {})).status, 400);
+
+  const first = (await owner.put("/api/v1/shop/logo", { data: png.toString("base64") })).data.shop.logo_url;
+  const shown = await owner.get(first);
+  assert.equal(shown.status, 200);
+  assert.equal(shown.headers.get("content-type"), "image/png");
+  assert.equal((await owner.get("/api/v1/me")).data.shop.logo_url, first);
+
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("pixels")]);
+  const second = (await owner.put("/api/v1/shop/logo", { data: jpg.toString("base64") })).data.shop.logo_url;
+  assert.notEqual(second, first);
+  assert.equal((await owner.get(second)).headers.get("content-type"), "image/jpeg");
+
+  assert.equal((await client().get(second)).status, 401);
+  const other = client();
+  await other.post("/api/v1/auth/signup", { email: "logo-other@x.test", password: "password1", name: "O", shop_name: "Other" });
+  assert.equal((await other.get(second)).status, 404);
+
+  assert.equal((await owner.del("/api/v1/shop/logo")).data.shop.logo_url, null);
+  assert.equal((await owner.get("/api/v1/shop/logo")).status, 404);
+});
+
+test("product photos: upload, limits, public address, and the assistant sends them", async () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("pixels")]).toString("base64");
+  const shop = client();
+  await shop.post("/api/v1/auth/signup", { email: "photos@x.test", password: "password1", name: "P", shop_name: "Photo Shop" });
+  const id = (await shop.post("/api/v1/products", { name: "Red Jersey", prices: { standard: 500 } })).data.product.id;
+  const photosOf = async () => (await shop.get("/api/v1/products")).data.products.find((p) => p.id === id).photos;
+  assert.deepEqual(await photosOf(), []);
+  const ask = async (text) => (await shop.post("/api/v1/test-chat", { text })).data.messages.filter((m) => m.sender === "bot");
+  assert.deepEqual((await ask("show me the red one")).map((m) => m.text), ["No photo yet"]);
+  await shop.post("/api/v1/test-chat/reset");
+
+  const url = `/api/v1/products/${id}/photos`;
+  const webp = Buffer.from("RIFF0000WEBPpixels").toString("base64");
+  for (const data of [webp, Buffer.from("<svg>").toString("base64"), ""]) assert.equal((await shop.post(url, { data })).status, 400);
+  assert.equal((await owner.post(url, { data: png })).status, 404, "another shop can't add photos");
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push((await shop.post(url, { data: png })).data.photo);
+  assert.equal((await shop.post(url, { data: png })).status, 400, "five at most");
+  assert.deepEqual(await photosOf(), ids, "in the order they were added");
+
+  const open = await client().get(`/api/v1/photos/${ids[0]}`);
+  assert.equal(open.status, 200, "Instagram can fetch it without a login");
+  assert.equal(open.headers.get("content-type"), "image/png");
+
+  await owner.del(`${url}/${ids[4]}`);
+  assert.equal((await photosOf()).length, 5, "another shop can't delete them");
+  await shop.del(`${url}/${ids[4]}`);
+  assert.deepEqual(await photosOf(), ids.slice(0, 4));
+  assert.equal((await client().get(`/api/v1/photos/${ids[4]}`)).status, 404);
+  await shop.put(`/api/v1/products/${id}`, { name: "Red Jersey", prices: { standard: 550 } });
+  assert.equal((await photosOf()).length, 4, "editing the product keeps its photos");
+
+  const first = await ask("show me the red one");
+  assert.deepEqual(first.map((m) => m.attachments[0]?.url ?? m.text), [...ids.slice(0, 3).map((x) => `/api/v1/photos/${x}`), "Here it is"], "photos, then the text");
+  assert.equal((await ask("show me again")).at(-1).text, "Here it is again", "the assistant knows they were sent");
+
+  await shop.del(`/api/v1/products/${id}`);
+  assert.equal((await client().get(`/api/v1/photos/${ids[0]}`)).status, 404);
+});
+
+test("a DM asking about a product gets its photo on Instagram", async () => {
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("pixels")]).toString("base64");
+  const product = (await owner.get("/api/v1/products")).data.products.find((p) => p.active);
+  const { photo } = (await owner.post(`/api/v1/products/${product.id}/photos`, { data: jpg })).data;
+  const conv = (await owner.get("/api/v1/conversations")).data.conversations.find((c) => c.channel === "instagram");
+  await owner.post(`/api/v1/conversations/${conv.id}/bot`, { paused: false });
+  const before = igSends().length;
+  await postWebhook(dm("show me the jersey", "mid.photo.1"));
+  await until(() => igSends().length >= before + 2);
+  const [image, text] = igSends().slice(before);
+  assert.deepEqual(image.message, { attachment: { type: "image", payload: { url: `https://shop.test/api/v1/photos/${photo}` } } });
+  assert.equal(text.message.text, "Here it is");
 });
