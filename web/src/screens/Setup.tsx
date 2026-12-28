@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Center } from "@astryxdesign/core/Center";
-import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
@@ -360,9 +359,7 @@ function PaymentsStep({ now, set, frame, next }: StepProps) {
         <TextInput label="Your UPI ID" size="lg" placeholder="e.g. yourshop@okaxis" autoComplete="off" description="Customers pay to this. You check your bank app and confirm the payment." value={now.upi_id} onChange={(upi_id) => set({ upi_id })} width="100%" />
         <Switch label="Cash on delivery" description="Customers can also pay when the parcel arrives." labelPosition="start" labelSpacing="spread" width="100%" value={now.cod} onChange={(cod) => set({ cod })} />
         {now.cod && <NumberInput label="Extra fee for cash on delivery" description="0 if you don't charge extra" size="lg" units="₹" min={0} isIntegerOnly isWheelEnabled={false} value={now.cod_fee} onChange={(cod_fee) => set({ cod_fee })} width="100%" />}
-        <Collapsible defaultIsOpen={!!payments} trigger="Confirm UPI payments automatically with Razorpay (optional)">
-          <Razorpay />
-        </Collapsible>
+        <Razorpay />
       </VStack>
     ),
   });

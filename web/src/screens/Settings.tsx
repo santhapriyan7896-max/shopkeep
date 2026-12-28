@@ -32,7 +32,7 @@ import { AppearancePicker } from "../lib/appearance";
 import { connectInstagram, useInstagramResult } from "../lib/instagram";
 import { LogoPicker } from "../lib/logo";
 import { ActionButton, TwoLines } from "../lib/parts";
-import { Razorpay } from "../lib/payments";
+import { RAZORPAY_TITLE, RazorpayButtons, RazorpaySummary } from "../lib/payments";
 import { replaceHash, useAddress } from "../lib/route";
 import { searchSettings, settingsGroups, settingsHref } from "../lib/settings";
 import { Admin } from "./Admin";
@@ -423,8 +423,8 @@ function Payments() {
         <Row icon={Banknote} title="Cash on delivery" sub="The customer pays the courier." end={<Switch label="Cash on delivery" isLabelHidden value={form.now.cod} onChange={(cod) => form.set({ cod })} />} />
         <Row icon={IndianRupee} title="COD fee" sub="0 if you don't charge extra." field={form.number("cod_fee", { label: "COD fee", units: "₹" })} />
       </Group>
-      <Group title="Razorpay (optional)">
-        <Row icon={Zap} title="Confirm UPI payments automatically"><Razorpay /></Row>
+      <Group title="Razorpay">
+        <Row icon={Zap} title={RAZORPAY_TITLE} sub={<RazorpaySummary />} end={<RazorpayButtons />} />
       </Group>
     </>
   );

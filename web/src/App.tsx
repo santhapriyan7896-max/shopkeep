@@ -1,4 +1,4 @@
-import { type ComponentType, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentType, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Center } from "@astryxdesign/core/Center";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
@@ -8,19 +8,20 @@ import { useBillingBanner } from "./lib/billing";
 import { SessionContext, useLoad, useSession, useUi } from "./lib/app";
 import { COMPACT } from "./lib/parts";
 import { replaceHash, RouteContext, useAddress } from "./lib/route";
+import { screen, ScreenGuard } from "./lib/screens";
 import { Sidebar } from "./lib/sidebar";
 import { Auth } from "./screens/Auth";
 
 // Each screen is downloaded when it is first opened.
-const Home = lazy(() => import("./screens/Home").then((m) => ({ default: m.Home })));
-const Inbox = lazy(() => import("./screens/Inbox").then((m) => ({ default: m.Inbox })));
-const Orders = lazy(() => import("./screens/Orders").then((m) => ({ default: m.Orders })));
-const Products = lazy(() => import("./screens/Products").then((m) => ({ default: m.Products })));
-const Leads = lazy(() => import("./screens/Leads").then((m) => ({ default: m.Leads })));
-const TestChat = lazy(() => import("./screens/TestChat").then((m) => ({ default: m.TestChat })));
-const Settings = lazy(() => import("./screens/Settings").then((m) => ({ default: m.Settings })));
-const Help = lazy(() => import("./screens/Help").then((m) => ({ default: m.Help })));
-const Setup = lazy(() => import("./screens/Setup").then((m) => ({ default: m.Setup })));
+const Home = screen(() => import("./screens/Home").then((m) => m.Home));
+const Inbox = screen(() => import("./screens/Inbox").then((m) => m.Inbox));
+const Orders = screen(() => import("./screens/Orders").then((m) => m.Orders));
+const Products = screen(() => import("./screens/Products").then((m) => m.Products));
+const Leads = screen(() => import("./screens/Leads").then((m) => m.Leads));
+const TestChat = screen(() => import("./screens/TestChat").then((m) => m.TestChat));
+const Settings = screen(() => import("./screens/Settings").then((m) => m.Settings));
+const Help = screen(() => import("./screens/Help").then((m) => m.Help));
+const Setup = screen(() => import("./screens/Setup").then((m) => m.Setup));
 
 const SCREENS: Record<string, ComponentType> = {
   home: Home, inbox: Inbox, orders: Orders, products: Products, leads: Leads, test: TestChat, setup: Setup, help: Help,
@@ -100,12 +101,12 @@ function Shell() {
   const isShort = useMediaQuery("(max-width: 1023.98px) and (max-height: 500px)");
   const name = SCREENS[route.name] ? route.name : "home";
   const Screen = SCREENS[name];
-  const settings = <Suspense fallback={null}>{isSettings && <Settings onClose={() => replaceHash(route.hash || "#home")} />}</Suspense>;
+  const settings = <ScreenGuard key={`settings-${isSettings}`}><Suspense fallback={null}>{isSettings && <Settings onClose={() => replaceHash(route.hash || "#home")} />}</Suspense></ScreenGuard>;
   // Shop setup has the whole screen to itself.
   if (name === "setup")
     return (
       <RouteContext value={route}>
-        <Suspense fallback={null}><Setup /></Suspense>
+        <ScreenGuard><Suspense fallback={null}><Setup /></Suspense></ScreenGuard>
         {settings}
       </RouteContext>
     );
@@ -119,9 +120,11 @@ function Shell() {
           <Sidebar screen={name} stats={stats} isTopBar={hasTopBar} isSettings={isSettings} />
         }
       >
-        <Suspense fallback={null}>
-          <Screen key={name} />
-        </Suspense>
+        <ScreenGuard key={name}>
+          <Suspense fallback={null}>
+            <Screen />
+          </Suspense>
+        </ScreenGuard>
       </AppShell>
       {settings}
     </RouteContext>

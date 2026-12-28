@@ -256,6 +256,7 @@ test("the panel's own address serves only the panel", () => {
   assert.deepEqual(at("admin.shop.test", "/"), page);
   assert.deepEqual(at("admin.shop.test", "/admin/_astro/App.D3f_x-1.js"), asset);
   assert.deepEqual(at("admin.shop.test", "/admin/_astro/figtree-latin-400-normal-g7Dteg.woff2"), { file: "/admin/dist/_astro/figtree-latin-400-normal-g7Dteg.woff2", immutable: true });
+  assert.deepEqual(at("admin.shop.test", "/admin/_astro/favicon.C3xYz_1-.svg"), { file: "/admin/dist/_astro/favicon.C3xYz_1-.svg", immutable: true });
   for (const p of ["/shopkeep-logo.svg", "/api/v1/me", "/api/v1/auth/login", "/api/v1/admin/shops"]) assert.deepEqual(at("ADMIN.shop.test", p), { file: p }, p);
   for (const p of ["/index.html", "/app/", "/api/v1/auth/signup", "/api/chat", "/webhooks/razorpay/x", "/server.mjs", "/admin/../server.mjs", "/admin/%2e%2e/.env", "/admin/_astro/../../server.mjs"]) assert.deepEqual(at("admin.shop.test", p), { deny: true }, p);
   assert.deepEqual(at("shop.test", "/admin/"), { redirect: "https://admin.shop.test/" });
