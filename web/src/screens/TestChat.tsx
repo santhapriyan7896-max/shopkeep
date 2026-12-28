@@ -16,7 +16,7 @@ import { api, type Message } from "../lib/api";
 import { useLoad, useSession, useUi } from "../lib/app";
 import { chatRows } from "../lib/chat";
 import { ChatLoading } from "../lib/loading";
-import { ActionButton, Loaded, PAGE_WIDTH, PageHeader } from "../lib/parts";
+import { ActionButton, Loaded, PAGE_WIDTH, PageHeader, scrollPane } from "../lib/parts";
 
 const TIPS = [
   "Ask a price the way customers do: “price??”, “XL iruka?”",
@@ -59,7 +59,7 @@ export function TestChat() {
         <LayoutContent>
           <HStack gap={4} height="100%">
             <StackItem size="fill">
-              <Card padding={0} height="100%">
+              <Card padding={0} height="100%" style={scrollPane}>
                 {/* ChatLayout scrolls inside a column of fixed height, with the reply box always in view. */}
                 <VStack height="100%">
                   <ChatLayout
@@ -86,7 +86,7 @@ export function TestChat() {
               </Card>
             </StackItem>
             {!isNarrow && (
-              <Card width="22rem" height="100%">
+              <Card width="22rem" height="100%" style={scrollPane}>
                 <VStack gap={4}>
                   <Heading level={2}>Things to try</Heading>
                   <List listStyle="disc">{TIPS.map((t) => <ListItem key={t} label={<Text>{t}</Text>} />)}</List>

@@ -704,6 +704,18 @@
     background-color: var(--color-background-body);
   }
 
+  .astryx-layout-content {
+    overscroll-behavior-y: none;
+  }
+
+  .astryx-layout-panel {
+    overscroll-behavior-y: none;
+  }
+
+  .astryx-chat-layout {
+    overscroll-behavior-y: none;
+  }
+
   @media (hover: hover) {
   .astryx-table-row[data-parity="odd"]:hover:where(:not(:disabled,[aria-disabled="true"])) {
     clip-path: inset(0 round var(--radius-element));

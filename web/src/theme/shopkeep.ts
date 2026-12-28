@@ -6,6 +6,10 @@
 import { defineTheme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral";
 
+// Scrolling stops dead at the top and bottom, with no elastic bounce. Only up and down, so the
+// two-finger swipe back still works. The page itself gets the same in web/index.html.
+const noBounce = { base: { overscrollBehaviorY: "none" } };
+
 const roundOnHover = { ":hover": { clipPath: "inset(0 round var(--radius-element))" } };
 
 export const shopkeepTheme = defineTheme({
@@ -20,6 +24,9 @@ export const shopkeepTheme = defineTheme({
     // One page colour behind everything; the sections on it are bordered cards.
     "app-shell": { "variant:section": { backgroundColor: "var(--color-background-body)" } },
     "app-shell-sidenav": { "variant:section": { backgroundColor: "var(--color-background-body)" } },
+    "layout-content": noBounce,
+    "layout-panel": noBounce,
+    "chat-layout": noBounce,
     card: { base: { padding: "var(--spacing-5)" } },
     // The hover highlight gets the same round corners as buttons and fields. Browsers ignore
     // border-radius on table rows, so the row is clipped. Only body rows have a parity.

@@ -5,6 +5,7 @@ html {
   font-size: clamp(115%, 80% + min(0.5vw, 0.85vh), 150%);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  overscroll-behavior-y: none; /* no elastic bounce past the ends */
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
 }

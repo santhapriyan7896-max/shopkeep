@@ -351,7 +351,8 @@ export async function stats(db, shopId) {
        (select count(*)::int from orders where shop_id = $1 and status = 'awaiting_payment') as awaiting_payment,
        (select count(*)::int from conversations where shop_id = $1 and needs_human) as needs_human,
        (select count(*)::int from messages where shop_id = $1 and sender = 'customer' and created_at > now() - interval '24 hours') as messages_24h,
-       (select count(*)::int from leads where shop_id = $1 and status = 'new') as new_leads`,
+       (select count(*)::int from leads where shop_id = $1 and status = 'new') as new_leads,
+       (select count(*)::int from products where shop_id = $1) as products`,
     [shopId],
   );
 }

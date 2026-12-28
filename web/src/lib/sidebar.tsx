@@ -9,6 +9,7 @@ import type { Stats } from "./api";
 import { useSession } from "./app";
 import { MODES, useAppearance } from "./appearance";
 import { ShopLogo } from "./logo";
+import { isSetupDone } from "./setup";
 
 type Entry = { id: string; label: string; icon: LucideIcon; count?: (s: Stats) => number };
 const SHOP: Entry[] = [
@@ -28,6 +29,9 @@ type Props = { screen: string; stats?: Stats; isTopBar: boolean; isSettings: boo
 // `isTopBar`: on small screens the heading sits in a one-line bar and the rest in a drawer.
 export function Sidebar({ screen, stats, isTopBar, isSettings }: Props) {
   const { me } = useSession();
+  // Shop setup leaves the menu once everything on its list is done. Until the number of products is in,
+  // that step counts as done, so the entry doesn't flash by in a finished shop.
+  const hasSetup = !isSetupDone(me.shop, stats ? stats.products : 1);
   const item = (e: Entry) => {
     const count = stats && e.count?.(stats);
     return <SideNavItem key={e.id} label={e.label} icon={e.icon} href={`#${e.id}`} isSelected={e.id === screen} endContent={count ? <Badge label={count} /> : undefined} />;
@@ -51,7 +55,7 @@ export function Sidebar({ screen, stats, isTopBar, isSettings }: Props) {
       }
     >
       <SideNavSection title="Shop">{SHOP.map(item)}</SideNavSection>
-      <SideNavSection title="Assistant">{ASSISTANT.map(item)}</SideNavSection>
+      <SideNavSection title="Assistant">{ASSISTANT.filter((e) => e.id !== "setup" || hasSetup).map(item)}</SideNavSection>
       <SideNavSection title="Support">
         <SideNavItem label="Help" icon={CircleHelp} href="#help" isSelected={screen === "help"} />
       </SideNavSection>

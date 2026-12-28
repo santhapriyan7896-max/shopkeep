@@ -21,7 +21,7 @@ import { useLoad, useSession, useUi } from "../lib/app";
 import { chatRows } from "../lib/chat";
 import { ago, when } from "../lib/format";
 import { ChatLoading } from "../lib/loading";
-import { ActionButton, COMPACT, Loaded, PAGE_WIDTH, PageHeader, TwoLines } from "../lib/parts";
+import { ActionButton, COMPACT, Loaded, PAGE_WIDTH, PageHeader, TwoLines, scrollPane } from "../lib/parts";
 import { useRoute } from "../lib/route";
 
 const FILTERS = [["all", "All"], ["needs_human", "Needs you"], ["unread", "Unread"]];
@@ -94,9 +94,9 @@ export function Inbox() {
         <LayoutContent>
           {isNarrow ? <Card>{chats}</Card> : (
             <HStack gap={4} height="100%">
-              <Card width="clamp(18rem, 28%, 26rem)" height="100%">{chats}</Card>
+              <Card width="clamp(18rem, 28%, 26rem)" height="100%" style={scrollPane}>{chats}</Card>
               <StackItem size="fill">
-                <Card padding={0} height="100%">
+                <Card padding={0} height="100%" style={scrollPane}>
                   {thread || <Center height="100%"><EmptyState icon={<SpotArt name="chats" />} title="Pick a chat" description="Choose a conversation to read it and reply." /></Center>}
                 </Card>
               </StackItem>

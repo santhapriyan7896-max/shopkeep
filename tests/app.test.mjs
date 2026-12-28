@@ -482,6 +482,7 @@ test("stats", async () => {
   const s = (await owner.get("/api/v1/stats")).data;
   assert.ok(s.orders_24h >= 4);
   assert.ok(s.revenue_24h >= 969);
+  assert.equal(s.products, (await owner.get("/api/v1/products")).data.products.length);
 });
 
 test("Razorpay without a webhook secret uses the one Shopkeep made for the shop", async () => {

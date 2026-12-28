@@ -595,6 +595,21 @@ export const shopkeepTheme = {
         "backgroundColor": "var(--color-background-body)"
       }
     },
+    "layout-content": {
+      "base": {
+        "overscrollBehaviorY": "none"
+      }
+    },
+    "layout-panel": {
+      "base": {
+        "overscrollBehaviorY": "none"
+      }
+    },
+    "chat-layout": {
+      "base": {
+        "overscrollBehaviorY": "none"
+      }
+    },
     "table-row": {
       "parity:odd": {
         ":hover": {

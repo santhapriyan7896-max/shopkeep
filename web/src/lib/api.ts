@@ -22,7 +22,7 @@ export type Me = {
   instagram_mode: string;
 };
 export type Stats = {
-  orders_24h: number; revenue_24h: number; to_review: number; needs_human: number; new_leads: number;
+  orders_24h: number; revenue_24h: number; to_review: number; needs_human: number; new_leads: number; products: number;
   usage: { used: number; limit: number | null; plan_label?: string } | null;
 };
 export type Alert = { id: string; title: string; body: string | null; read: boolean; created_at: string; conversation_id: string | null; order_id: string | null };

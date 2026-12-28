@@ -15,3 +15,4 @@ export function setupDone(shop: Shop, productCount: number) {
     golive: shop.bot_enabled,
   };
 }
+export const isSetupDone = (shop: Shop, productCount: number) => Object.values(setupDone(shop, productCount)).every(Boolean);

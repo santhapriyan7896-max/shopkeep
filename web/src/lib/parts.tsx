@@ -1,5 +1,5 @@
 // Small pieces used by several screens.
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -93,6 +93,9 @@ export function Block({ title, sub, end, children, isPlain, height }: { title: s
   );
   return isPlain ? section : <Card height={height}>{section}</Card>;
 }
+
+// For a card that fills the height and scrolls by itself: it stops at the ends without bouncing, like the page (theme/shopkeep.ts).
+export const scrollPane: CSSProperties = { overscrollBehaviorY: "none" };
 
 // A bordered card for a list of records, with its filters in a bar on top.
 export function ListPanel({ toolbar, children }: { toolbar?: ReactNode; children: ReactNode }) {

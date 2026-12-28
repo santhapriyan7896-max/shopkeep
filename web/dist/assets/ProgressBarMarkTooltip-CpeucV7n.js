@@ -1,0 +1,1 @@
+import{li as e,rc as t}from"./index-pv5rN50m.js";var n=t();function r({content:t,children:r}){return n.jsx(e,{content:t,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};
