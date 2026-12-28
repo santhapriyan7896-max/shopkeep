@@ -1,0 +1,1 @@
+import{ic as e,ui as t}from"./index-B25TRYvU.js";var n=e();function r({content:e,children:r}){return n.jsx(t,{content:e,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

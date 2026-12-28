@@ -131,6 +131,7 @@ function SignIn({ join, google, onGoogle, onDone }: Props & { join?: string; goo
           autoComplete={isSignup ? "new-password" : "current-password"}
         />
         {isSignup && needsCode && !invite && <TextInput label="Invite code" value={f.signup_code} onChange={set("signup_code")} autoComplete="off" />}
+        {isSignup && <Agreement />}
         <Button label={isSignup ? "Create account" : "Sign in"} type="submit" variant="primary" isLoading={busy} width="100%" />
         <HStack gap={1} vAlign="center" wrap="wrap">
           <Text color="secondary">{isSignup ? "Already have an account?" : "New to Shopkeep?"}</Text>
@@ -146,6 +147,13 @@ function SignIn({ join, google, onGoogle, onDone }: Props & { join?: string; goo
     </form>
   );
 }
+
+// The pages are on the website (terms.html, privacy.html). They open in a new tab so the form isn't lost.
+const Agreement = () => (
+  <Text type="supporting" color="secondary">
+    By creating an account, you agree to the <Link type="supporting" href="/terms.html" target="_blank" rel="noopener">Terms</Link> and <Link type="supporting" href="/privacy.html" target="_blank" rel="noopener">Privacy policy</Link>.
+  </Text>
+);
 
 // After Google: a new shop's name, or the password of the account that already has this email.
 function GoogleStep({ google, onBack, onDone }: Props & { google: GooglePending; onBack: () => void }) {
@@ -171,6 +179,7 @@ function GoogleStep({ google, onBack, onDone }: Props & { google: GooglePending;
         {isLink && <TextInput label="Shopkeep password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />}
         {!isLink && <TextInput label="Shop name" value={shopName} onChange={setShopName} placeholder="e.g. Kovai Kicks" />}
         {google.code_required && <TextInput label="Invite code" value={code} onChange={setCode} autoComplete="off" />}
+        {!isLink && <Agreement />}
         <Button label={isLink ? "Connect and sign in" : "Create account"} type="submit" variant="primary" isLoading={busy} width="100%" />
         <Button label="Use another way to sign in" variant="ghost" size="sm" onClick={onBack} />
       </VStack>
